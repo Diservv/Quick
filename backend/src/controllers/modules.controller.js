@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { fileURLToPath } from 'url';
 import { prisma } from '../database/index.js';
 import { logger, logBuffer } from '../app.js';
 import { baileyService } from '../baileys/index.js';
@@ -8,7 +9,15 @@ import { dataPath } from '../paths.js';
 import { salesSectionIds } from '../auth/sections.js';
 
 const uploadDir = dataPath('uploads');
-const envPath = path.join(process.cwd(), '.env');
+const envPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.env');
+const providerApiKeyEnv = {
+  openai: 'OPENAI_API_KEY',
+  gemini: 'GEMINI_API_KEY',
+  anthropic: 'ANTHROPIC_API_KEY',
+  deepseek: 'DEEPSEEK_API_KEY',
+  groq: 'GROQ_API_KEY',
+  ollama: null
+};
 
 const parseJson = (value, fallback) => {
   try {
@@ -315,7 +324,71 @@ export const sendAdvancedMessage = async (req, res) => {
   try {
     const { sessionId, to } = req.body;
     if (!sessionId || !to) return res.status(400).json({ error: 'sessionId and to are required' });
-    const result = await baileyService.sendMessage(sessionId, to, req.body);
+    const type = req.body.type || req.body.media?.type || 'text';
+    const text = String(req.body.text || req.body.caption || '');
+    const asset = req.body.fileAssetId
+      ? await prisma.fileAsset.findUnique({ where: { id: req.body.fileAssetId } })
+      : null;
+    if (req.body.fileAssetId && !asset) return res.status(404).json({ error: 'Uploaded media file not found' });
+
+    const payload = asset
+      ? {
+          ...req.body,
+          media: {
+            ...req.body.media,
+            path: asset.path,
+            fileName: asset.originalName,
+            mimetype: asset.mimeType
+          }
+        }
+      : req.body;
+    const result = await baileyService.sendMessage(sessionId, to, payload);
+    const mediaTypes = ['image', 'video', 'gif', 'audio', 'document', 'sticker'];
+    if (asset && mediaTypes.includes(type)) {
+      const phone = String(to).split('@')[0].split(':')[0].replace(/\D/g, '');
+      const lead = phone
+        ? await prisma.lead.findFirst({
+            where: {
+              normalizedPhone: phone,
+              ...(req.user.role === 'SALES'
+                ? { sectionId: { in: salesSectionIds(req) } }
+                : {})
+            },
+            select: { id: true, name: true }
+          })
+        : null;
+      const storedText = JSON.stringify({
+        __quickyChatAttachment: 1,
+        type,
+        url: `/uploads/${encodeURIComponent(asset.filename)}`,
+        fileName: asset.originalName,
+        mimeType: asset.mimeType,
+        size: asset.size,
+        caption: text
+      });
+      const message = await prisma.message.create({
+        data: {
+          leadId: lead?.id || null,
+          contactName: lead?.name || null,
+          remoteJid: to,
+          messageId: result.messageId || `manual-${crypto.randomUUID()}`,
+          sender: sessionId,
+          sessionId,
+          text: storedText,
+          timestamp: Math.floor(Date.now() / 1000)
+        }
+      });
+      io.emit('message:new', message);
+      io.emit('chat:update', {
+        remoteJid: to,
+        sender: sessionId,
+        lastText: storedText,
+        lastMessageAt: message.createdAt,
+        message
+      });
+      return res.json({ ...result, message });
+    }
+
     res.json(result);
   } catch (error) {
     logger.error(error);
@@ -734,11 +807,11 @@ export const getProviders = async (req, res) => {
     const settings = await settingMap('provider.');
     res.json({
       providers: [
-        { id: 'openai', name: 'OpenAI', enabled: settings['provider.openai.enabled'] !== false, model: settings['provider.openai.model'] || 'gpt-4o', hasApiKey: Boolean(process.env.OPENAI_API_KEY) },
-        { id: 'gemini', name: 'Gemini', enabled: settings['provider.gemini.enabled'] === true, model: settings['provider.gemini.model'] || 'gemini-2.0-flash', hasApiKey: Boolean(process.env.GEMINI_API_KEY) },
-        { id: 'anthropic', name: 'Anthropic Claude', enabled: settings['provider.anthropic.enabled'] === true, model: settings['provider.anthropic.model'] || 'claude-3-5-sonnet-20241022', hasApiKey: Boolean(process.env.ANTHROPIC_API_KEY) },
-        { id: 'deepseek', name: 'DeepSeek', enabled: settings['provider.deepseek.enabled'] === true, model: settings['provider.deepseek.model'] || 'deepseek-chat', hasApiKey: Boolean(process.env.DEEPSEEK_API_KEY) },
-        { id: 'groq', name: 'Groq', enabled: settings['provider.groq.enabled'] === true, model: settings['provider.groq.model'] || 'llama-3.3-70b-versatile', hasApiKey: Boolean(process.env.GROQ_API_KEY) },
+        { id: 'openai', name: 'OpenAI', enabled: settings['provider.openai.enabled'] !== false, model: settings['provider.openai.model'] || 'gpt-4o', hasApiKey: Boolean(process.env[providerApiKeyEnv.openai]) },
+        { id: 'gemini', name: 'Gemini', enabled: settings['provider.gemini.enabled'] === true, model: settings['provider.gemini.model'] || 'gemini-2.0-flash', hasApiKey: Boolean(process.env[providerApiKeyEnv.gemini]) },
+        { id: 'anthropic', name: 'Anthropic Claude', enabled: settings['provider.anthropic.enabled'] === true, model: settings['provider.anthropic.model'] || 'claude-3-5-sonnet-20241022', hasApiKey: Boolean(process.env[providerApiKeyEnv.anthropic]) },
+        { id: 'deepseek', name: 'DeepSeek', enabled: settings['provider.deepseek.enabled'] === true, model: settings['provider.deepseek.model'] || 'deepseek-chat', hasApiKey: Boolean(process.env[providerApiKeyEnv.deepseek]) },
+        { id: 'groq', name: 'Groq', enabled: settings['provider.groq.enabled'] === true, model: settings['provider.groq.model'] || 'llama-3.3-70b-versatile', hasApiKey: Boolean(process.env[providerApiKeyEnv.groq]) },
         { id: 'ollama', name: 'Ollama (Local)', enabled: settings['provider.ollama.enabled'] === true, model: settings['provider.ollama.model'] || 'llama3', hasApiKey: true }
       ]
     });
@@ -751,10 +824,30 @@ export const getProviders = async (req, res) => {
 export const updateProvider = async (req, res) => {
   try {
     const { id } = req.params;
-    await upsertSetting(`provider.${id}.enabled`, Boolean(req.body.enabled));
-    if (req.body.model) await upsertSetting(`provider.${id}.model`, req.body.model);
-    if (req.body.apiKey) writeEnv({ [`${id.toUpperCase()}_API_KEY`]: req.body.apiKey });
-    res.json({ success: true });
+    const body = req.body || {};
+    if (!Object.prototype.hasOwnProperty.call(providerApiKeyEnv, id)) {
+      return res.status(404).json({ error: 'AI provider not found' });
+    }
+
+    if (body.apiKey !== undefined && typeof body.apiKey !== 'string') {
+      return res.status(400).json({ error: 'API key must be text' });
+    }
+    if (body.apiKey?.trim() && !providerApiKeyEnv[id]) {
+      return res.status(400).json({ error: 'Ollama does not require an API key' });
+    }
+
+    if (typeof body.enabled === 'boolean') {
+      await upsertSetting(`provider.${id}.enabled`, body.enabled);
+    }
+    if (typeof body.model === 'string' && body.model.trim()) {
+      await upsertSetting(`provider.${id}.model`, body.model.trim());
+    }
+    if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
+      const envKey = providerApiKeyEnv[id];
+      writeEnv({ [envKey]: body.apiKey.trim() });
+    }
+
+    res.json({ success: true, hasApiKey: id === 'ollama' || Boolean(process.env[providerApiKeyEnv[id]]) });
   } catch (error) {
     logger.error(error);
     res.status(500).json({ error: 'Failed to update provider' });

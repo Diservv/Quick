@@ -145,24 +145,24 @@ const LeadsPage = () => {
 
   return (
     <div className="p-6 md:p-8 max-w-[1600px] mx-auto">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+      <div className="page-heading flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center text-primary">
+            <div className="page-icon-shell">
               <ContactRound size={22} />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-white">Lead management</h1>
-              <p className="text-slate-400 text-sm mt-1">Track prospects and their progress by section.</p>
+              <h1>Lead management</h1>
+              <p>Track prospects and their progress by section.</p>
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
-          <button onClick={loadLeads} className="bg-surface border border-border rounded-lg px-3 py-2 text-slate-300 hover:text-white" aria-label="Refresh leads">
+        <div className="flex gap-2 self-start md:self-auto">
+          <button onClick={loadLeads} className="module-button bg-surface border border-border rounded-lg px-3 py-2 text-slate-500 hover:text-foreground" aria-label="Refresh leads">
             <RefreshCw size={17} />
           </button>
           {canEdit && (
-            <button onClick={() => openEditor({ ...blankLead, ownerId: '' })} className="inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-white rounded-lg px-4 py-2 text-sm font-medium">
+            <button onClick={() => openEditor({ ...blankLead, ownerId: '' })} className="module-button inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-white rounded-lg px-4 py-2 text-sm font-medium">
               <Plus size={16} /> Add lead
             </button>
           )}

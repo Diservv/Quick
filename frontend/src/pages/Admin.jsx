@@ -116,17 +116,17 @@ const AdminPage = () => {
 
   return (
     <div className="p-6 md:p-8 max-w-[1400px] mx-auto">
-      <div className="flex items-center justify-between mb-8">
+      <div className="page-heading flex items-center justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center text-primary"><ShieldCheck size={22} /></div>
+            <div className="page-icon-shell"><ShieldCheck size={22} /></div>
             <div>
-              <h1 className="text-3xl font-bold text-white">Users & sections</h1>
-              <p className="text-slate-400 text-sm mt-1">Manage company access and section membership.</p>
+              <h1>Users & sections</h1>
+              <p>Manage company access and section membership.</p>
             </div>
           </div>
         </div>
-        <button onClick={load} className="bg-surface border border-border rounded-lg px-3 py-2 text-slate-300 hover:text-white" aria-label="Refresh">
+        <button onClick={load} className="module-button bg-surface border border-border rounded-lg px-3 py-2 text-slate-500 hover:text-foreground" aria-label="Refresh">
           <RefreshCw size={17} />
         </button>
       </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { BotMessageSquare, Lock } from 'lucide-react';
+import { ArrowRight, MessagesSquare } from 'lucide-react';
 import { useAuth } from '../auth';
 
 const Login = () => {
@@ -25,53 +25,48 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-surface border border-border rounded-xl p-6 shadow-xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
-            <BotMessageSquare className="text-primary" size={22} />
+    <div className="login-shell flex min-h-screen items-center justify-center p-5 text-foreground sm:p-8">
+      <main className="login-card w-full max-w-[420px] rounded-[26px] border border-border bg-surface p-7 sm:p-9">
+        <div className="mb-8 flex items-center gap-3">
+          <div className="login-mark rounded-2xl p-3">
+            <MessagesSquare size={22} />
           </div>
-          <div>
-            <h1 className="brand-font text-2xl font-bold text-white">Quicky Chat</h1>
-            <p className="text-sm text-slate-400">Sign in to manage your conversations and leads.</p>
-          </div>
+          <span className="brand-font text-xl font-bold tracking-tight text-white">Quicky Chat</span>
         </div>
 
-        <form onSubmit={submit} className="space-y-4">
+        <h1 className="brand-font mb-7 text-2xl font-semibold tracking-tight text-white">Sign in</h1>
+
+        <form onSubmit={submit} className="space-y-5">
           <label className="block">
-            <span className="text-xs uppercase font-semibold text-slate-500">Username</span>
+            <span className="text-sm font-medium text-slate-300">Username</span>
             <input
+              autoComplete="username"
+              required
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
-              className="mt-2 w-full bg-background border border-border text-slate-200 rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
-              placeholder="user"
+              className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3.5 text-sm text-foreground outline-none transition placeholder:text-slate-500 focus:border-primary/70 focus:ring-4 focus:ring-primary/10"
+              placeholder="Username"
             />
           </label>
           <label className="block">
-            <span className="text-xs uppercase font-semibold text-slate-500">Password</span>
+            <span className="text-sm font-medium text-slate-300">Password</span>
             <input
+              autoComplete="current-password"
+              required
               type="password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="mt-2 w-full bg-background border border-border text-slate-200 rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
-              placeholder="password"
+              className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3.5 text-sm text-foreground outline-none transition placeholder:text-slate-500 focus:border-primary/70 focus:ring-4 focus:ring-primary/10"
+              placeholder="Password"
             />
           </label>
-          {error && <div className="text-sm text-danger bg-danger-bg border border-danger/20 rounded-lg p-3">{error}</div>}
-          <button className="w-full bg-primary hover:bg-primary-hover text-white rounded-lg px-4 py-2.5 font-medium flex items-center justify-center gap-2">
-            <Lock size={16} /> Sign In
+          {error && <div role="alert" className="rounded-xl border border-danger/25 bg-danger-bg p-3.5 text-sm text-danger">{error}</div>}
+          <button className="group mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 font-semibold text-white shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-primary/30">
+            Sign in
+            <ArrowRight size={16} className="ml-1 transition-transform group-hover:translate-x-1" />
           </button>
         </form>
-
-        <p className="text-xs text-slate-500 mt-5">
-         
-        </p>
-        <div className="mt-4 pt-4 border-t border-border text-xs text-slate-500">
-              Privacy policy | Terms of service
-          <span className="mx-2">|</span>
-          WhatsApp support: <span className="text-slate-300 font-medium">+258 83 488 4185</span>
-        </div>
-      </div>
+      </main>
     </div>
   );
 };

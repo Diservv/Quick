@@ -3,7 +3,9 @@ import {
   Bot, Play, MessageSquare, MessagesSquare, Megaphone, Webhook, Code2,
   Cpu, Puzzle, Folder, BarChart2, Settings, Globe, FileText, Plus, Trash2,
   RefreshCw, Save, Send, Upload, Power, Copy, CheckCircle2, XCircle, ChevronRight,
-  Mic, Square, Check, FileSpreadsheet, Edit3, AlertTriangle, Clock, Search, ContactRound
+  Mic, Square, Check, FileSpreadsheet, Edit3, AlertTriangle, Clock, Search, ContactRound,
+  ArrowLeft, ExternalLink, File, Image as ImageIcon, Info,
+  MessageSquarePlus, Music, Paperclip, Video, X, Smile
 } from 'lucide-react';
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { io } from 'socket.io-client';
@@ -12,18 +14,93 @@ import api from '../api';
 import { useAuth } from '../auth';
 
 const formatDate = (value) => value ? new Date(value).toLocaleString() : '-';
+const parseChatAttachment = (text) => {
+  try {
+    const value = JSON.parse(text || '');
+    return value?.__quickyChatAttachment === 1 ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const publicFileUrl = (attachment) => {
+  if (!attachment?.url || !attachment.url.startsWith('/uploads/')) return null;
+  const apiOrigin = new URL(API_BASE_URL, window.location.origin).origin;
+  return new URL(attachment.url, apiOrigin).toString();
+};
+
+const formatFileSize = (size) => {
+  if (!Number.isFinite(Number(size))) return '';
+  const value = Number(size);
+  return value >= 1024 * 1024
+    ? `${(value / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(value / 1024))} KB`;
+};
+
+const getChatPreview = (text) => {
+  const attachment = parseChatAttachment(text);
+  if (!attachment) return text || 'Start a conversation';
+  return attachment.caption || ({
+    image: 'Photo',
+    video: 'Video',
+    audio: 'Audio',
+    document: 'Document',
+    sticker: 'Sticker',
+    gif: 'GIF'
+  }[attachment.type] || 'Attachment');
+};
+
+const ChatAttachmentPreview = ({ attachment, compact = false }) => {
+  const url = publicFileUrl(attachment);
+  if (!url) {
+    return <div className="chat-attachment-unavailable">Attachment preview unavailable</div>;
+  }
+
+  if (attachment.type === 'image') {
+    return (
+      <a href={url} target="_blank" rel="noreferrer" className="chat-attachment-image-link">
+        <img src={url} alt={attachment.fileName || 'Shared image'} className={compact ? 'chat-attachment-image compact' : 'chat-attachment-image'} />
+        {!compact && attachment.caption && <span className="chat-attachment-caption">{attachment.caption}</span>}
+      </a>
+    );
+  }
+
+  if (attachment.type === 'video' || attachment.type === 'gif') {
+    return (
+      <div className="chat-attachment-video-wrap">
+        <video src={url} controls playsInline preload="metadata" className="chat-attachment-video" />
+        {!compact && attachment.caption && <span className="chat-attachment-caption">{attachment.caption}</span>}
+      </div>
+    );
+  }
+
+  if (attachment.type === 'audio') {
+    return <audio src={url} controls preload="metadata" className="chat-attachment-audio" />;
+  }
+
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="chat-attachment-file">
+      <span className="chat-attachment-file-icon"><File size={18} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{attachment.fileName || 'Shared file'}</span>
+        <span className="block text-xs text-slate-500">{formatFileSize(attachment.size) || attachment.mimeType || 'Open file'}</span>
+      </span>
+      <ExternalLink size={15} className="shrink-0 text-slate-500" />
+    </a>
+  );
+};
 
 const Page = ({ title, description, icon: Icon, actions, children }) => (
   <div className="p-6 md:p-8 max-w-[1600px] mx-auto">
-    <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div className="page-heading flex flex-col md:flex-row md:items-end justify-between gap-4">
       <div>
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center text-primary">
+          <div className="page-icon-shell">
             <Icon size={22} />
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-white">{title}</h1>
-            <p className="text-slate-400 text-sm mt-1">{description}</p>
+            <h1>{title}</h1>
+            <p>{description}</p>
           </div>
         </div>
       </div>
@@ -34,8 +111,8 @@ const Page = ({ title, description, icon: Icon, actions, children }) => (
 );
 
 const Panel = ({ title, children, className = '' }) => (
-  <section className={`bg-surface border border-border rounded-xl p-5 ${className}`}>
-    {title && <h2 className="text-base font-semibold text-white mb-4">{title}</h2>}
+  <section className={`module-panel bg-surface border border-border rounded-xl p-5 ${className}`}>
+    {title && <h2 className="mb-4 text-base font-semibold text-foreground">{title}</h2>}
     {children}
   </section>
 );
@@ -45,26 +122,26 @@ const Button = ({ children, variant = 'primary', className = '', ...props }) => 
     primary: 'bg-primary hover:bg-primary-hover text-white shadow-primary/20',
     secondary: 'bg-background border border-border text-slate-300 hover:text-white hover:border-slate-600',
     danger: 'bg-danger-bg text-danger hover:bg-danger/20',
-    success: 'bg-success text-white hover:bg-emerald-600',
+    success: 'bg-success text-white hover:bg-[#555555]',
     warning: 'bg-warning/20 text-warning hover:bg-warning/30'
   };
   return (
-    <button {...props} className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 ${styles[variant]} ${className}`}>
+    <button {...props} className={`module-button inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 ${styles[variant]} ${className}`}>
       {children}
     </button>
   );
 };
 
 const Input = (props) => (
-  <input {...props} className={`w-full bg-background border border-border text-slate-200 rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 placeholder:text-slate-600 ${props.className || ''}`} />
+  <input {...props} className={`module-field w-full bg-background border border-border text-foreground rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 placeholder:text-slate-500 ${props.className || ''}`} />
 );
 
 const Textarea = (props) => (
-  <textarea {...props} className={`w-full bg-background border border-border text-slate-200 rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 placeholder:text-slate-600 ${props.className || ''}`} />
+  <textarea {...props} className={`module-field w-full bg-background border border-border text-foreground rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 placeholder:text-slate-500 ${props.className || ''}`} />
 );
 
 const Select = (props) => (
-  <select {...props} className={`w-full bg-background border border-border text-slate-200 rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 ${props.className || ''}`} />
+  <select {...props} className={`module-field w-full bg-background border border-border text-foreground rounded-lg p-2.5 outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 ${props.className || ''}`} />
 );
 
 const Empty = ({ text = 'No records found.' }) => (
@@ -78,7 +155,7 @@ const StatusPill = ({ status }) => {
     : upper.includes('FAILED') || upper.includes('DISABLED')
       ? 'bg-danger-bg text-danger'
       : upper === 'PARTIAL' || upper === 'CANCELLED'
-        ? 'bg-amber-500/20 text-amber-400'
+        ? 'bg-warning/20 text-warning'
         : 'bg-warning/20 text-warning';
   return <span className={`inline-flex px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${cls}`}>{upper}</span>;
 };
@@ -259,7 +336,7 @@ export const ExecutionsPage = () => {
 };
 
 export const ConversationsPage = () => {
-  const { data: conversations, load } = useResource('/modules/conversations');
+  const { data: conversations, loading: conversationsLoading, error: conversationsError, load } = useResource('/modules/conversations');
   const auth = useAuth();
   const sessions = useSessions();
   const [selected, setSelected] = useState(null);
@@ -268,12 +345,27 @@ export const ConversationsPage = () => {
   const [leads, setLeads] = useState([]);
   const [leadSearch, setLeadSearch] = useState('');
   const [chatSearch, setChatSearch] = useState('');
+  const [messageSearch, setMessageSearch] = useState('');
+  const [chatFilter, setChatFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('chat');
   const [showLeadPicker, setShowLeadPicker] = useState(false);
+  const [showMessageSearch, setShowMessageSearch] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [leadLoading, setLeadLoading] = useState(false);
   const [chatError, setChatError] = useState('');
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [attachmentFile, setAttachmentFile] = useState(null);
+  const [attachmentPreview, setAttachmentPreview] = useState('');
   const [isRecording, setIsRecording] = useState(false);
-  const [mediaRecorder, setMediaRecorder] = useState(null);
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const recorderRef = useRef(null);
+  const selectedRef = useRef(null);
+
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
 
   const loadLeads = useCallback(async () => {
     setLeadLoading(true);
@@ -290,13 +382,17 @@ export const ConversationsPage = () => {
 
   const open = useCallback(async (conversation) => {
     setSelected(conversation);
+    setActiveTab('chat');
+    setMessages([]);
     setChatError('');
+    setMessagesLoading(true);
     try {
       const res = await api.get(`/modules/messages?remoteJid=${encodeURIComponent(conversation.remoteJid)}`);
       setMessages(res.data.reverse());
     } catch (error) {
-      setMessages([]);
       setChatError(error.response?.data?.error || error.message);
+    } finally {
+      setMessagesLoading(false);
     }
   }, []);
 
@@ -315,7 +411,7 @@ export const ConversationsPage = () => {
     if (auth.user?.role === 'SALES') {
       const interval = setInterval(() => {
         load();
-        if (selected) open(selected).catch(() => {});
+        if (selectedRef.current) open(selectedRef.current);
       }, 5000);
       return () => clearInterval(interval);
     }
@@ -325,8 +421,10 @@ export const ConversationsPage = () => {
     });
 
     socket.on('message:new', (newMsg) => {
-      if (selected && newMsg.remoteJid === selected.remoteJid) {
-        setMessages(prev => [...prev, newMsg]);
+      if (selectedRef.current?.remoteJid === newMsg.remoteJid) {
+        setMessages((current) => current.some((message) => message.id === newMsg.id)
+          ? current
+          : [...current, newMsg]);
       }
       load();
     });
@@ -340,26 +438,46 @@ export const ConversationsPage = () => {
       socket.off('chat:update');
       socket.disconnect();
     };
-  }, [auth.user?.role, selected, load, open]);
+  }, [auth.user?.role, load, open]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  useEffect(() => {
+    if (!attachmentFile) {
+      setAttachmentPreview('');
+      return undefined;
+    }
+    const previewUrl = URL.createObjectURL(attachmentFile);
+    setAttachmentPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [attachmentFile]);
+
+  useEffect(() => () => {
+    recorderRef.current?.stream?.getTracks().forEach((track) => track.stop());
+  }, []);
+
   const sendReply = async () => {
-    if (!selected || !reply.text.trim()) return;
+    if (!selected || !reply.text.trim() || sending) return;
     const textToSend = reply.text.trim();
-    setReply(prev => ({ ...prev, text: '' }));
+    setSending(true);
+    setChatError('');
     try {
-      await api.post('/modules/messages', {
+      const response = await api.post('/modules/messages', {
         sessionId: reply.sessionId || undefined,
         to: selected.remoteJid,
         text: textToSend
       });
-      open(selected);
+      setReply((current) => ({ ...current, text: '' }));
+      setMessages((current) => current.some((message) => message.id === response.data.id)
+        ? current
+        : [...current, response.data]);
       load();
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to send message');
+      setChatError(err.response?.data?.error || err.message || 'Failed to send message');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -384,212 +502,614 @@ export const ConversationsPage = () => {
       messageCount: 0
     });
     setShowLeadPicker(false);
+    setLeadSearch('');
+  };
+
+  const startPhoneConversation = async () => {
+    const phone = leadSearch.replace(/\D/g, '');
+    if (phone.length < 6) {
+      setChatError('Enter a full phone number, including the country code.');
+      return;
+    }
+    const remoteJid = `${phone}@s.whatsapp.net`;
+    const existing = conversations.find((conversation) => conversation.remoteJid === remoteJid);
+    await open(existing || {
+      remoteJid,
+      leadId: null,
+      contactName: null,
+      company: null,
+      phone,
+      lastText: '',
+      lastMessageAt: new Date().toISOString(),
+      messageCount: 0
+    });
+    setShowLeadPicker(false);
+    setLeadSearch('');
   };
 
   const filteredConversations = conversations.filter((conversation) => {
     const search = chatSearch.trim().toLowerCase();
-    return !search || [
+    const matchesSearch = !search || [
       conversation.contactName,
       conversation.company,
       conversation.phone,
       conversation.remoteJid,
-      conversation.lastText
+      getChatPreview(conversation.lastText)
     ].some((value) => String(value || '').toLowerCase().includes(search));
+    const matchesFilter = chatFilter === 'all'
+      || (chatFilter === 'leads' && Boolean(conversation.leadId))
+      || (chatFilter === 'other' && !conversation.leadId);
+    return matchesSearch && matchesFilter;
   });
   const filteredLeads = leads.filter((lead) => {
     const search = leadSearch.trim().toLowerCase();
     return !search || [lead.name, lead.company, lead.phone].some((value) => String(value || '').toLowerCase().includes(search));
   });
 
+  const uploadAndSend = async (file, ptt = false) => {
+    if (!selected || !file || !reply.sessionId) {
+      setChatError('Choose a connected WhatsApp session before sending a file.');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setChatError('Files must be 25 MB or smaller.');
+      return;
+    }
+
+    setSending(true);
+    setChatError('');
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const uploadResponse = await api.post('/modules/files', formData);
+      const asset = uploadResponse.data;
+      const category = file.type.split('/')[0];
+      const type = ['image', 'video', 'audio'].includes(category) ? category : 'document';
+      const response = await api.post('/modules/messaging/send', {
+        sessionId: reply.sessionId,
+        to: selected.remoteJid,
+        type,
+        text: reply.text.trim(),
+        ptt,
+        fileAssetId: asset.id,
+        media: {
+          fileName: asset.originalName,
+          mimetype: asset.mimeType
+        }
+      });
+      if (response.data.message) {
+        setMessages((current) => current.some((message) => message.id === response.data.message.id)
+          ? current
+          : [...current, response.data.message]);
+      }
+      setAttachmentFile(null);
+      setReply((current) => ({ ...current, text: '' }));
+      load();
+    } catch (error) {
+      setChatError(error.response?.data?.error || error.message || 'Failed to send attachment');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onFileSelected = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      setChatError('Files must be 25 MB or smaller.');
+      return;
+    }
+    setChatError('');
+    setAttachmentFile(file);
+  };
+
   const startVoiceRecording = async () => {
+    if (!reply.sessionId) {
+      setChatError('Choose a connected WhatsApp session to record a voice note.');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       const chunks = [];
       recorder.ondataavailable = (e) => chunks.push(e.data);
       recorder.onstop = async () => {
-        const blob = new Blob(chunks, { type: 'audio/mp3' });
-        const file = new File([blob], `voice_${Date.now()}.mp3`, { type: 'audio/mp3' });
-        const formData = new FormData();
-        formData.append('file', file);
-        try {
-          const uploadRes = await api.post('/modules/files', formData);
-          if (uploadRes.data?.path && reply.sessionId && selected) {
-            await api.post('/modules/messaging/send', {
-              sessionId: reply.sessionId,
-              to: selected.remoteJid,
-              type: 'audio',
-              ptt: true,
-              media: { path: uploadRes.data.path }
-            });
-            open(selected);
-          }
-        } catch (err) {
-          alert('Failed to send voice note');
-        }
+        const mimeType = recorder.mimeType || 'audio/webm';
+        const extension = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const file = new File([new Blob(chunks, { type: mimeType })], `voice-${Date.now()}.${extension}`, { type: mimeType });
+        await uploadAndSend(file, true);
+        stream.getTracks().forEach((track) => track.stop());
+        recorderRef.current = null;
       };
       recorder.start();
-      setMediaRecorder(recorder);
+      recorderRef.current = recorder;
       setIsRecording(true);
-    } catch (err) {
-      alert('Microphone permission required for voice notes');
+      setChatError('');
+    } catch (error) {
+      setChatError(error.message || 'Microphone permission is required for voice notes.');
     }
   };
 
   const stopVoiceRecording = () => {
-    if (mediaRecorder) {
-      mediaRecorder.stop();
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
       setIsRecording(false);
-      setMediaRecorder(null);
     }
   };
 
+  const selectedName = selected?.contactName || selected?.phone || selected?.remoteJid?.split('@')[0] || '';
+  const connectedSessions = sessions.filter((session) => session.status === 'CONNECTED').length;
+  const attachmentMessages = messages
+    .map((message) => ({ message, attachment: parseChatAttachment(message.text) }))
+    .filter((item) => item.attachment);
+  const mediaMessages = attachmentMessages.filter(({ attachment }) => ['image', 'video', 'gif'].includes(attachment.type));
+  const fileMessages = attachmentMessages.filter(({ attachment }) => !['image', 'video', 'gif'].includes(attachment.type));
+  const matchingMessages = messages.filter((message) => {
+    const attachment = parseChatAttachment(message.text);
+    const searchable = [message.text, attachment?.fileName, attachment?.caption].filter(Boolean).join(' ').toLowerCase();
+    return !messageSearch.trim() || searchable.includes(messageSearch.trim().toLowerCase());
+  });
+  const fileIcon = (file) => {
+    if (file?.type.startsWith('image/')) return <ImageIcon size={17} />;
+    if (file?.type.startsWith('video/')) return <Video size={17} />;
+    if (file?.type.startsWith('audio/')) return <Music size={17} />;
+    return <FileText size={17} />;
+  };
+  const messageDay = (value) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return 'Today';
+    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return date.toLocaleDateString();
+  };
+  const shortTime = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
   return (
-    <Page title="Conversations" description="WhatsApp-style inbox for chats and CRM contacts." icon={MessageSquare}>
-      <div className="grid grid-cols-1 xl:grid-cols-[370px_1fr] gap-5 min-h-[680px]">
-        <Panel className="h-[680px] flex flex-col">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-semibold text-white">{showLeadPicker ? 'Start a conversation' : 'Chats'}</h2>
+    <div className={`conversation-app ${selected ? 'has-selected-chat' : ''} ${showDetails ? 'has-contact-details' : ''}`}>
+      <aside className={`conversation-sidebar ${selected ? 'mobile-hidden' : ''}`}>
+        <header className="conversation-sidebar-header">
+          <div>
+            <div className="conversation-eyebrow">QUICKY · MESSAGING</div>
+            <h1>{showLeadPicker ? 'New chat' : 'Chats'}</h1>
+          </div>
+          <div className="conversation-header-actions">
             <button
+              type="button"
               onClick={() => {
                 setShowLeadPicker((current) => !current);
                 setChatError('');
+                setLeadSearch('');
                 if (!showLeadPicker) loadLeads();
               }}
-              className="text-xs bg-primary text-white rounded-lg px-3 py-2 hover:bg-primary-hover"
+              className="conversation-icon-button conversation-new-chat"
+              aria-label={showLeadPicker ? 'Back to chats' : 'Start a new chat'}
+              title={showLeadPicker ? 'Back to chats' : 'Start a new chat'}
             >
-              {showLeadPicker ? 'Back to chats' : '+ New chat'}
+              {showLeadPicker ? <ArrowLeft size={18} /> : <MessageSquarePlus size={18} />}
             </button>
-          </div>
-          <div className="relative mb-4">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-            <input
-              value={showLeadPicker ? leadSearch : chatSearch}
-              onChange={(event) => showLeadPicker ? setLeadSearch(event.target.value) : setChatSearch(event.target.value)}
-              placeholder={showLeadPicker ? 'Search leads by name or phone' : 'Search chats'}
-              className="w-full bg-background border border-border rounded-lg pl-9 pr-3 py-2 text-sm text-slate-200 placeholder:text-slate-500"
-            />
-          </div>
-          {chatError && <div role="alert" className="text-xs text-danger mb-3">{chatError}</div>}
-          <div className="flex-1 overflow-y-auto custom-scrollbar space-y-1">
-            {showLeadPicker ? (
-              leadLoading ? <Empty text="Loading leads..." /> : filteredLeads.length === 0 ? <Empty text="No leads found in this section." /> : (
-                filteredLeads.map((lead) => (
-                  <button
-                    key={lead.id}
-                    onClick={() => startConversation(lead)}
-                    disabled={!lead.phone && !lead.normalizedPhone}
-                    className="w-full text-left p-3 rounded-xl border border-transparent hover:bg-background hover:border-border disabled:opacity-50"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-semibold">
-                        {lead.name?.[0]?.toUpperCase() || <ContactRound size={18} />}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-white truncate">{lead.name}</div>
-                        <div className="text-xs text-slate-400 truncate">{lead.company || lead.phone || 'No company'}</div>
-                        {lead.phone && <div className="text-[11px] text-slate-500 truncate">{lead.phone}</div>}
-                      </div>
-                    </div>
-                  </button>
-                ))
-              )
-            ) : filteredConversations.length === 0 ? <Empty text="No chats found. Start one from a lead." /> : (
-              filteredConversations.map((item) => {
-                const name = item.contactName || item.phone || item.remoteJid.split('@')[0];
-                return (
-                  <button
-                    key={item.remoteJid}
-                    onClick={() => open(item)}
-                    className={`w-full text-left p-3 rounded-xl transition ${selected?.remoteJid === item.remoteJid ? 'bg-primary/15' : 'hover:bg-background'}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 shrink-0 rounded-full bg-[#1a3a25] text-emerald-300 flex items-center justify-center font-semibold">
-                        {name?.[0]?.toUpperCase() || <ContactRound size={18} />}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-sm text-white truncate">{name}</span>
-                          <span className="text-[10px] text-slate-500 shrink-0">
-                            {item.messageCount && item.lastMessageAt ? new Date(item.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 truncate">{item.company || item.phone || item.remoteJid}</div>
-                        <div className="text-xs text-slate-400 truncate mt-1">{item.lastText || 'Start a conversation'}</div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
+            {!showLeadPicker && (
+              <button
+                type="button"
+                onClick={load}
+                className="conversation-icon-button"
+                aria-label="Refresh conversations"
+                title="Refresh conversations"
+              >
+                <RefreshCw size={17} />
+              </button>
             )}
           </div>
-        </Panel>
-        <Panel title={selected ? (selected.contactName || selected.phone || selected.remoteJid.split('@')[0]) : 'WhatsApp'}>
-          {!selected ? <Empty text="Select a chat or choose New chat to start from a lead." /> : (
-            <div className="space-y-4 flex flex-col h-[600px]">
-              <div className="flex items-center gap-3 pb-3 border-b border-border">
-                <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-semibold">
-                  {selected.contactName?.[0]?.toUpperCase() || <ContactRound size={18} />}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-white">{selected.contactName || selected.phone || selected.remoteJid.split('@')[0]}</div>
-                  <div className="text-xs text-slate-400">{[selected.company, selected.phone || selected.remoteJid].filter(Boolean).join(' · ')}</div>
-                </div>
+        </header>
+
+        <div className="conversation-search">
+          <Search size={16} />
+          <input
+            value={showLeadPicker ? leadSearch : chatSearch}
+            onChange={(event) => showLeadPicker ? setLeadSearch(event.target.value) : setChatSearch(event.target.value)}
+            placeholder={showLeadPicker ? 'Search contacts or enter a number' : 'Search chats'}
+            aria-label={showLeadPicker ? 'Search contacts' : 'Search conversations'}
+          />
+          {chatSearch && !showLeadPicker && (
+            <button type="button" onClick={() => setChatSearch('')} aria-label="Clear chat search"><X size={15} /></button>
+          )}
+        </div>
+
+        {!showLeadPicker && (
+          <div className="conversation-filters" role="tablist" aria-label="Conversation filters">
+            {[
+              ['all', 'All'],
+              ['leads', 'Leads'],
+              ['other', 'Other']
+            ].map(([filter, label]) => (
+              <button
+                key={filter}
+                type="button"
+                role="tab"
+                aria-selected={chatFilter === filter}
+                onClick={() => setChatFilter(filter)}
+                className={chatFilter === filter ? 'active' : ''}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="conversation-count">{filteredConversations.length}</span>
+          </div>
+        )}
+
+        {(chatError || conversationsError) && (
+          <div className="conversation-inline-error" role="alert">{chatError || conversationsError}</div>
+        )}
+
+        <div className="conversation-list custom-scrollbar">
+          {showLeadPicker ? (
+            <>
+              {leadSearch.replace(/\D/g, '').length >= 6 && (
+                <button type="button" className="conversation-phone-result" onClick={startPhoneConversation}>
+                  <span className="conversation-avatar"><MessageSquarePlus size={17} /></span>
+                  <span className="min-w-0 flex-1">
+                    <strong>Start chat with {leadSearch.replace(/\D/g, '')}</strong>
+                    <small>New WhatsApp contact</small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+              )}
+              {leadLoading ? <Empty text="Loading contacts..." /> : filteredLeads.length === 0 ? (
+                <Empty text={leadSearch.replace(/\D/g, '').length >= 6 ? 'No matching CRM contact. Start a chat using the number above.' : 'No CRM contacts found.'} />
+              ) : filteredLeads.map((lead) => (
+                <button
+                  key={lead.id}
+                  type="button"
+                  onClick={() => startConversation(lead)}
+                  disabled={!lead.phone && !lead.normalizedPhone}
+                  className="conversation-list-item"
+                >
+                  <span className="conversation-avatar">{lead.name?.slice(0, 1)?.toUpperCase() || <ContactRound size={18} />}</span>
+                  <span className="conversation-list-copy">
+                    <span className="conversation-list-title">{lead.name}</span>
+                    <span className="conversation-list-preview">{lead.company || lead.phone || 'No phone number'}</span>
+                  </span>
+                </button>
+              ))}
+            </>
+          ) : conversationsLoading && conversations.length === 0 ? (
+            <Empty text="Loading conversations..." />
+          ) : filteredConversations.length === 0 ? (
+            <Empty text={chatSearch ? 'No chats match your search.' : 'No conversations yet. Start one from a contact.'} />
+          ) : filteredConversations.map((item) => {
+            const name = item.contactName || item.phone || item.remoteJid.split('@')[0];
+            const preview = getChatPreview(item.lastText);
+            return (
+              <button
+                key={item.remoteJid}
+                type="button"
+                onClick={() => open(item)}
+                className={`conversation-list-item ${selected?.remoteJid === item.remoteJid ? 'selected' : ''}`}
+                aria-current={selected?.remoteJid === item.remoteJid ? 'true' : undefined}
+              >
+                <span className="conversation-avatar">{name?.slice(0, 1)?.toUpperCase() || <ContactRound size={18} />}</span>
+                <span className="conversation-list-copy">
+                  <span className="conversation-list-topline">
+                    <span className="conversation-list-title">{name}</span>
+                    <time>{item.messageCount && item.lastMessageAt ? shortTime(item.lastMessageAt) : ''}</time>
+                  </span>
+                  <span className="conversation-list-subtitle">{item.company || item.phone || item.remoteJid}</span>
+                  <span className="conversation-list-preview">
+                    {item.sender && !String(item.sender).includes('@s.whatsapp.net') ? 'You: ' : ''}
+                    {preview}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <footer className="conversation-sidebar-footer">
+          <span className={`connection-indicator ${connectedSessions ? 'connected' : ''}`} />
+          <span>{connectedSessions ? `${connectedSessions} WhatsApp session${connectedSessions === 1 ? '' : 's'} connected` : 'No connected WhatsApp session'}</span>
+        </footer>
+      </aside>
+
+      <main className="conversation-main">
+        {!selected ? (
+          <div className="conversation-empty-state">
+            <div className="conversation-empty-icon"><MessagesSquare size={30} /></div>
+            <h2>Your conversations</h2>
+            <p>Select a chat to read and reply, or start a new conversation with a CRM contact.</p>
+            <button
+              type="button"
+              className="conversation-primary-button"
+              onClick={() => {
+                setShowLeadPicker(true);
+                loadLeads();
+              }}
+            >
+              <MessageSquarePlus size={17} /> Start a conversation
+            </button>
+          </div>
+        ) : (
+          <>
+            <header className="conversation-chat-header">
+              <button type="button" className="conversation-icon-button conversation-back-button" onClick={() => setSelected(null)} aria-label="Back to chat list">
+                <ArrowLeft size={19} />
+              </button>
+              <span className="conversation-avatar large">{selectedName.slice(0, 1).toUpperCase() || <ContactRound size={20} />}</span>
+              <div className="conversation-contact-heading">
+                <h2>{selectedName}</h2>
+                <p>{selected.company ? `${selected.company} · ` : ''}{selected.phone || selected.remoteJid}</p>
               </div>
-              <div className="flex-1 overflow-y-auto bg-background border border-border rounded-xl p-4 space-y-3 custom-scrollbar">
-                {messages.length === 0 ? <Empty text="No messages yet. Send the first message to this lead." /> : messages.map((message) => {
-                  const isOut = message.sender && !message.sender.includes('@s.whatsapp.net');
+              <div className="conversation-header-actions">
+                <button
+                  type="button"
+                  className={`conversation-icon-button ${showMessageSearch ? 'active' : ''}`}
+                  onClick={() => setShowMessageSearch((current) => !current)}
+                  aria-label="Search messages in this chat"
+                  title="Search messages"
+                >
+                  <Search size={18} />
+                </button>
+                <button
+                  type="button"
+                  className={`conversation-icon-button ${showDetails ? 'active' : ''}`}
+                  onClick={() => setShowDetails((current) => !current)}
+                  aria-label="Toggle contact details"
+                  title="Contact details"
+                >
+                  <Info size={18} />
+                </button>
+              </div>
+            </header>
+
+            {showMessageSearch && (
+              <div className="conversation-message-search">
+                <Search size={15} />
+                <input
+                  autoFocus
+                  value={messageSearch}
+                  onChange={(event) => setMessageSearch(event.target.value)}
+                  placeholder="Search in conversation"
+                  aria-label="Search messages in this conversation"
+                />
+                {messageSearch && <button type="button" onClick={() => setMessageSearch('')} aria-label="Clear message search"><X size={15} /></button>}
+              </div>
+            )}
+
+            <div className="conversation-content-tabs" role="tablist" aria-label="Conversation content">
+              {[
+                ['chat', 'Messages', messages.length],
+                ['media', 'Media', mediaMessages.length],
+                ['files', 'Files', fileMessages.length]
+              ].map(([tab, label, count]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={activeTab === tab ? 'active' : ''}
+                >
+                  {label}<span>{count}</span>
+                </button>
+              ))}
+            </div>
+
+            {activeTab === 'chat' ? (
+              <div className="conversation-message-list custom-scrollbar" aria-live="polite">
+                {messagesLoading ? <Empty text="Loading messages..." /> : matchingMessages.length === 0 ? (
+                  <div className="conversation-no-messages">
+                    <span className="conversation-date-chip">{messageSearch ? 'Search' : 'Today'}</span>
+                    <p>{messageSearch ? 'No messages match that search.' : 'Messages you send and receive will appear here.'}</p>
+                  </div>
+                ) : matchingMessages.map((message, index) => {
+                  const attachment = parseChatAttachment(message.text);
+                  const isOut = Boolean(message.sessionId || message.sender === 'manual');
+                  const previous = matchingMessages[index - 1];
+                  const showDate = !previous || new Date(previous.createdAt).toDateString() !== new Date(message.createdAt).toDateString();
+                  const bodyText = attachment?.caption || (attachment ? '' : message.text);
                   return (
-                    <div key={message.id} className={`flex ${isOut ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[75%] rounded-2xl p-3.5 shadow ${isOut ? 'bg-[#1a3a25] text-white rounded-tr-none border border-emerald-800/40' : 'bg-surface text-slate-200 rounded-tl-none border border-border'}`}>
-                        <div className="text-sm whitespace-pre-wrap leading-relaxed">{message.text || '(media message)'}</div>
-                        <div className="flex items-center justify-end gap-1.5 text-[10px] text-slate-400 mt-1.5">
-                          <span>{formatDate(message.createdAt)}</span>
-                          {isOut && <Check size={11} className="text-primary" />}
+                    <React.Fragment key={message.id}>
+                      {showDate && <div className="conversation-date-chip">{messageDay(message.createdAt)}</div>}
+                      <article className={`conversation-message-row ${isOut ? 'outgoing' : 'incoming'}`}>
+                        <div className={`conversation-message-bubble ${isOut ? 'outgoing' : 'incoming'}`}>
+                          {attachment && <ChatAttachmentPreview attachment={attachment} />}
+                          {bodyText && <p className="conversation-message-text">{bodyText}</p>}
+                          {!attachment && !bodyText && <p className="conversation-message-text message-placeholder">Media message</p>}
+                          <div className="conversation-message-meta">
+                            <time>{shortTime(message.createdAt)}</time>
+                            {isOut && <Check size={13} aria-label="Sent" />}
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      </article>
+                    </React.Fragment>
                   );
                 })}
                 <div ref={messagesEndRef} />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_auto_auto] gap-2 items-center shrink-0">
-                <Select value={reply.sessionId} onChange={(e) => setReply({ ...reply, sessionId: e.target.value })}>
-                  {auth.user?.role !== 'SALES' && <option value="">Record only</option>}
-                  {auth.user?.role === 'SALES' && sessions.length === 0 && <option value="">No WhatsApp sessions assigned</option>}
-                  {sessions.map((session) => <option key={session.id} value={session.sessionId}>{session.name} ({session.status})</option>)}
-                </Select>
-                <Input
-                  placeholder="Type a WhatsApp message..."
-                  value={reply.text}
-                  onChange={(e) => setReply({ ...reply, text: e.target.value })}
-                  onKeyDown={(e) => e.key === 'Enter' && sendReply()}
-                />
-                {!isRecording ? (
-                  <button
-                    onClick={startVoiceRecording}
-                    disabled={!reply.sessionId}
-                    className="p-2.5 bg-surface border border-border hover:border-primary text-slate-300 hover:text-white rounded-lg transition disabled:opacity-50"
-                    title="Record Voice Note"
-                  >
-                    <Mic size={16} />
-                  </button>
+            ) : (
+              <div className="conversation-shared-assets custom-scrollbar">
+                {(activeTab === 'media' ? mediaMessages : fileMessages).length === 0 ? (
+                  <div className="conversation-no-messages">
+                    <div className="conversation-empty-icon">{activeTab === 'media' ? <ImageIcon size={24} /> : <FileText size={24} />}</div>
+                    <p>No {activeTab === 'media' ? 'shared media' : 'files'} in this conversation yet.</p>
+                  </div>
                 ) : (
-                  <button
-                    onClick={stopVoiceRecording}
-                    className="p-2.5 bg-danger text-white rounded-lg animate-pulse"
-                    title="Stop and Send Voice Note"
-                  >
-                    <Square size={16} />
-                  </button>
+                  <div className="conversation-assets-grid">
+                    {(activeTab === 'media' ? mediaMessages : fileMessages).map(({ message, attachment }) => (
+                      <article key={message.id} className="conversation-asset-card">
+                        <ChatAttachmentPreview attachment={attachment} compact />
+                        <div className="conversation-asset-caption">
+                          <span className="truncate">{attachment.caption || attachment.fileName || attachment.type}</span>
+                          <time>{shortTime(message.createdAt)}</time>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 )}
-                <Button onClick={sendReply} disabled={!reply.text.trim() || (auth.user?.role === 'SALES' && !reply.sessionId)}><Send size={16} /> Send</Button>
               </div>
-            </div>
-          )}
-        </Panel>
-      </div>
-    </Page>
+            )}
+
+            {activeTab === 'chat' && (
+              <footer className="conversation-composer-area">
+                {chatError && <div className="conversation-inline-error composer-error" role="alert">{chatError}</div>}
+                {attachmentFile && (
+                  <div className="conversation-attachment-pending">
+                    {attachmentPreview && attachmentFile.type.startsWith('image/') && (
+                      <img src={attachmentPreview} alt="" className="conversation-pending-thumbnail" />
+                    )}
+                    <span className="pending-file-icon">{fileIcon(attachmentFile)}</span>
+                    <span className="min-w-0 flex-1">
+                      <strong>{attachmentFile.name}</strong>
+                      <small>{formatFileSize(attachmentFile.size)} · Ready to send</small>
+                    </span>
+                    <button type="button" onClick={() => setAttachmentFile(null)} aria-label="Remove attachment"><X size={17} /></button>
+                  </div>
+                )}
+                <div className="conversation-composer-toolbar">
+                  <label htmlFor="conversation-session" className="sr-only">WhatsApp sending session</label>
+                  <select
+                    id="conversation-session"
+                    value={reply.sessionId}
+                    onChange={(event) => setReply((current) => ({ ...current, sessionId: event.target.value }))}
+                    aria-label="WhatsApp sending session"
+                  >
+                    {auth.user?.role !== 'SALES' && <option value="">Save only · no WhatsApp send</option>}
+                    {sessions.map((session) => (
+                      <option key={session.id} value={session.sessionId}>
+                        {session.name} · {session.status === 'CONNECTED' ? 'Connected' : session.status}
+                      </option>
+                    ))}
+                  </select>
+                  {reply.sessionId && (
+                    <span className={`composer-session-status ${sessions.find((session) => session.sessionId === reply.sessionId)?.status === 'CONNECTED' ? 'connected' : ''}`}>
+                      {sessions.find((session) => session.sessionId === reply.sessionId)?.status || ''}
+                    </span>
+                  )}
+                  <span className="composer-toolbar-spacer" />
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+                    onChange={onFileSelected}
+                    className="sr-only"
+                    aria-label="Choose a file to attach"
+                  />
+                  <button
+                    type="button"
+                    className="conversation-icon-button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={!reply.sessionId || sending}
+                    aria-label="Attach an image, video, audio or document"
+                    title="Attach file"
+                  >
+                    <Paperclip size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className="conversation-icon-button"
+                    onClick={() => setReply((current) => ({ ...current, text: `${current.text}${current.text ? ' ' : ''}🙂` }))}
+                    aria-label="Add smile emoji"
+                    title="Add emoji"
+                  >
+                    <Smile size={18} />
+                  </button>
+                </div>
+                <div className="conversation-composer">
+                  <textarea
+                    value={reply.text}
+                    onChange={(event) => setReply((current) => ({ ...current, text: event.target.value }))}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        attachmentFile ? uploadAndSend(attachmentFile) : sendReply();
+                      }
+                    }}
+                    rows={Math.min(4, Math.max(1, reply.text.split('\n').length))}
+                    placeholder={attachmentFile ? 'Add a caption...' : 'Write a message'}
+                    aria-label="Message"
+                  />
+                  {attachmentFile ? (
+                    <button
+                      type="button"
+                      className="conversation-send-button"
+                      onClick={() => uploadAndSend(attachmentFile)}
+                      disabled={sending || !reply.sessionId}
+                      aria-label="Send attachment"
+                      title="Send attachment"
+                    >
+                      <Send size={18} />
+                    </button>
+                  ) : reply.text.trim() ? (
+                    <button
+                      type="button"
+                      className="conversation-send-button"
+                      onClick={sendReply}
+                      disabled={sending || (auth.user?.role === 'SALES' && !reply.sessionId)}
+                      aria-label="Send message"
+                      title="Send message"
+                    >
+                      <Send size={18} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`conversation-send-button voice-button ${isRecording ? 'recording' : ''}`}
+                      onClick={isRecording ? stopVoiceRecording : startVoiceRecording}
+                      disabled={!reply.sessionId || sending}
+                      aria-label={isRecording ? 'Stop and send voice message' : 'Record voice message'}
+                      title={isRecording ? 'Stop and send voice message' : 'Record voice message'}
+                    >
+                      {isRecording ? <Square size={17} /> : <Mic size={19} />}
+                    </button>
+                  )}
+                </div>
+                <div className="conversation-composer-hint">
+                  <span>Enter to send</span><span>Shift + Enter for a new line</span>
+                  {reply.sessionId && !sessions.find((session) => session.sessionId === reply.sessionId)?.status?.includes('CONNECTED') && (
+                    <span className="composer-disconnected">Session is not connected</span>
+                  )}
+                </div>
+              </footer>
+            )}
+          </>
+        )}
+      </main>
+
+      {showDetails && selected && (
+        <aside className="conversation-details">
+          <header>
+            <h2>Contact info</h2>
+            <button type="button" className="conversation-icon-button" onClick={() => setShowDetails(false)} aria-label="Close contact details"><X size={17} /></button>
+          </header>
+          <div className="conversation-details-profile">
+            <span className="conversation-avatar profile">{selectedName.slice(0, 1).toUpperCase() || <ContactRound size={26} />}</span>
+            <h3>{selectedName}</h3>
+            <p>{selected.phone || selected.remoteJid}</p>
+          </div>
+          <div className="conversation-details-section">
+            <span>Company</span><strong>{selected.company || 'Not linked to a company'}</strong>
+          </div>
+          <div className="conversation-details-section">
+            <span>Phone number</span><strong>{selected.phone || selected.remoteJid}</strong>
+          </div>
+          <div className="conversation-details-section">
+            <span>CRM contact</span><strong>{selected.leadId ? 'Linked lead' : 'Not linked'}</strong>
+          </div>
+          <div className="conversation-details-section">
+            <span>Messages</span><strong>{messages.length}</strong>
+          </div>
+          <div className="conversation-details-session">
+            <span className={`connection-indicator ${sessions.find((session) => session.sessionId === reply.sessionId)?.status === 'CONNECTED' ? 'connected' : ''}`} />
+            <span>{sessions.find((session) => session.sessionId === reply.sessionId)?.name || 'No session selected'}</span>
+          </div>
+        </aside>
+      )}
+    </div>
   );
 };
 
@@ -950,7 +1470,7 @@ export const BroadcastPage = () => {
             </div>
 
             {error && (
-              <div className="bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg p-3 mb-4 flex items-center gap-2 text-sm">
+              <div className="bg-danger-bg border border-danger/30 text-danger rounded-lg p-3 mb-4 flex items-center gap-2 text-sm">
                 ⚠ {error}
                 <button onClick={() => setError('')} className="ml-auto opacity-60 hover:opacity-100">✕</button>
               </div>
@@ -1057,8 +1577,8 @@ export const BroadcastPage = () => {
             {tab === 'preview' && (
               <div className="space-y-4">
                 <div className="flex justify-center">
-                  <div className="bg-[#0d1f17] border border-[#1a3028] rounded-2xl p-4 w-[300px]">
-                    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-[#1a3028]">
+                  <div className="bg-background border border-border rounded-2xl p-4 w-[300px]">
+                    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border">
                       <div className="w-9 h-9 rounded-full bg-success/20 flex items-center justify-center text-success font-bold">
                         {(form.name || 'C')[0].toUpperCase()}
                       </div>
@@ -1067,7 +1587,7 @@ export const BroadcastPage = () => {
                         <div className="text-[10px] text-slate-500">WhatsApp Broadcast</div>
                       </div>
                     </div>
-                    <div className="bg-[#1a3a25] rounded-xl rounded-tl-none p-3 text-sm text-slate-200 leading-relaxed">
+                    <div className="bg-primary/15 border border-primary/20 rounded-xl rounded-tl-none p-3 text-sm text-slate-200 leading-relaxed">
                       <div className="whitespace-pre-wrap min-h-[40px]">
                         {form.text || <span className="text-slate-600 italic">No message preview…</span>}
                       </div>
@@ -1109,7 +1629,7 @@ export const BroadcastPage = () => {
                             <span className="text-success font-medium">✓ {s.ok} sent</span>
                             {s.fail > 0 && <span className="text-danger font-medium">✗ {s.fail} failed</span>}
                           </>}
-                          {isRunning && <span className="text-amber-400 font-medium animate-pulse">{s.total}/{item.recipients.length} sending…</span>}
+                          {isRunning && <span className="text-warning font-medium animate-pulse">{s.total}/{item.recipients.length} sending…</span>}
                         </div>
 
                         {(isRunning || s.total > 0) && (
@@ -1199,7 +1719,7 @@ const CodeBlock = ({ code, lang = 'bash' }) => {
   const [copied, setCopied] = useState(false);
   const copy = () => { navigator.clipboard?.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); };
   return (
-    <div className="relative bg-[#06130F] border border-border rounded-lg overflow-hidden">
+    <div className="relative bg-background border border-border rounded-lg overflow-hidden">
       <div className="flex items-center justify-between px-4 py-2 border-b border-border">
         <span className="text-[10px] uppercase text-slate-500 tracking-wider font-bold">{lang}</span>
         <button onClick={copy} className="text-xs text-slate-500 hover:text-white transition flex items-center gap-1.5">
@@ -1340,15 +1860,48 @@ export const ApiPage = () => {
 export const ProvidersPage = () => {
   const { data, load } = useResource('/modules/providers', { providers: [] });
   const [edits, setEdits] = useState({});
+  const [savingProvider, setSavingProvider] = useState(null);
+  const [saveStates, setSaveStates] = useState({});
+
+  const updateProviderEdit = (providerId, patch) => {
+    setEdits((current) => ({
+      ...current,
+      [providerId]: { ...(current[providerId] || {}), ...patch }
+    }));
+    setSaveStates((current) => ({ ...current, [providerId]: null }));
+  };
+
   const save = async (provider) => {
-    await api.put(`/modules/providers/${provider.id}`, edits[provider.id] || {});
-    load();
+    setSavingProvider(provider.id);
+    setSaveStates((current) => ({ ...current, [provider.id]: null }));
+    try {
+      await api.put(`/modules/providers/${provider.id}`, edits[provider.id] || {});
+      setEdits((current) => {
+        const next = { ...current };
+        delete next[provider.id];
+        return next;
+      });
+      await load();
+      setSaveStates((current) => ({ ...current, [provider.id]: { type: 'success', message: 'Changes saved.' } }));
+    } catch (error) {
+      setSaveStates((current) => ({
+        ...current,
+        [provider.id]: {
+          type: 'error',
+          message: error.response?.data?.error || error.message || 'Could not save provider settings.'
+        }
+      }));
+    } finally {
+      setSavingProvider(null);
+    }
   };
   return (
     <Page title="AI Providers" description="Enable providers (OpenAI, Gemini, Claude, DeepSeek, Groq, Ollama) and configure models or API keys." icon={Cpu}>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {(data.providers || []).map((provider) => {
           const edit = edits[provider.id] || {};
+          const saveState = saveStates[provider.id];
+          const isSaving = savingProvider === provider.id;
           return (
             <Panel key={provider.id} title={provider.name}>
               <div className="space-y-3">
@@ -1356,13 +1909,36 @@ export const ProvidersPage = () => {
                   <StatusPill status={provider.enabled ? 'active' : 'disabled'} />
                   {provider.hasApiKey ? <CheckCircle2 className="text-success" size={18} /> : <XCircle className="text-danger" size={18} />}
                 </div>
-                <Input placeholder={provider.model} value={edit.model ?? provider.model} onChange={(e) => setEdits({ ...edits, [provider.id]: { ...edit, model: e.target.value } })} />
-                <Input type="password" placeholder="API key (leave blank to keep unchanged)" value={edit.apiKey || ''} onChange={(e) => setEdits({ ...edits, [provider.id]: { ...edit, apiKey: e.target.value } })} />
+                <Input placeholder={provider.model} value={edit.model ?? provider.model} onChange={(e) => updateProviderEdit(provider.id, { model: e.target.value })} />
+                <div>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder={provider.id === 'ollama' ? 'Not required for Ollama' : provider.hasApiKey ? 'Replace stored API key' : 'Enter API key'}
+                    value={edit.apiKey ?? ''}
+                    disabled={provider.id === 'ollama'}
+                    onChange={(e) => updateProviderEdit(provider.id, { apiKey: e.target.value })}
+                  />
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    {provider.id === 'ollama'
+                      ? 'Ollama runs locally and does not require an API key.'
+                      : provider.hasApiKey
+                        ? 'A key is stored. Leave blank to keep it unchanged.'
+                        : 'No API key is stored yet.'}
+                  </p>
+                </div>
                 <label className="flex items-center gap-2 text-sm text-slate-300">
-                  <input type="checkbox" checked={edit.enabled ?? provider.enabled} onChange={(e) => setEdits({ ...edits, [provider.id]: { ...edit, enabled: e.target.checked } })} />
+                  <input type="checkbox" checked={edit.enabled ?? provider.enabled} onChange={(e) => updateProviderEdit(provider.id, { enabled: e.target.checked })} />
                   Enabled
                 </label>
-                <Button onClick={() => save(provider)}><Save size={16} /> Save</Button>
+                <Button onClick={() => save(provider)} disabled={isSaving}>
+                  <Save size={16} /> {isSaving ? 'Saving…' : 'Save'}
+                </Button>
+                {saveState && (
+                  <p role={saveState.type === 'error' ? 'alert' : 'status'} className={`text-xs ${saveState.type === 'error' ? 'text-danger' : 'text-success'}`}>
+                    {saveState.message}
+                  </p>
+                )}
               </div>
             </Panel>
           );
@@ -1443,11 +2019,11 @@ export const AnalyticsPage = () => {
         <div className="h-[320px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1E2532" vertical={false} />
-              <XAxis dataKey="name" stroke="#64748B" fontSize={11} />
-              <YAxis stroke="#64748B" fontSize={11} />
-              <Tooltip cursor={{ fill: '#1E2532' }} />
-              <Bar dataKey="value" fill="#25D366" radius={[4, 4, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+              <XAxis dataKey="name" stroke="#777777" fontSize={11} />
+              <YAxis stroke="#777777" fontSize={11} />
+              <Tooltip cursor={{ fill: 'var(--color-surface-hover)' }} />
+              <Bar dataKey="value" fill="#4a4a4a" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

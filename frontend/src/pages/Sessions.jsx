@@ -168,23 +168,25 @@ const Sessions = () => {
 
   return (
     <div className="p-6 md:p-8 max-w-[1600px] mx-auto">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-white">WhatsApp Sessions</h1>
-          <p className="text-slate-400 mt-2 text-sm">
-            Manage multi-device WhatsApp sessions with QR Scan or 8-digit Pairing Code.
-          </p>
+      <div className="page-heading flex flex-col sm:flex-row sm:items-end justify-between">
+        <div className="flex items-center gap-3">
+          <div className="page-icon-shell"><Phone size={22} /></div>
+          <div>
+            <h1>WhatsApp Sessions</h1>
+            <p>Manage multi-device connections with QR scan or pairing code.</p>
+          </div>
         </div>
         <button onClick={fetchSessions}
-          className="p-2 bg-surface border border-border rounded-lg hover:border-slate-600 hover:text-white transition text-slate-400">
+          className="module-button self-start p-2 bg-surface border border-border rounded-lg hover:border-slate-600 hover:text-foreground text-slate-500 sm:self-auto"
+          aria-label="Refresh sessions">
           <RefreshCw size={18} />
         </button>
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg p-3 mb-5 flex items-center gap-2 text-sm">
+        <div className="bg-danger-bg border border-danger/30 text-danger rounded-lg p-3 mb-5 flex items-center gap-2 text-sm">
           <AlertCircle size={15} className="shrink-0" /> {error}
-          <button onClick={() => setError('')} className="ml-auto text-red-400/60 hover:text-red-400">✕</button>
+          <button onClick={() => setError('')} className="ml-auto text-slate-500 hover:text-foreground">✕</button>
         </div>
       )}
 
@@ -293,7 +295,7 @@ const Sessions = () => {
                         <QRCodeSVG value={qr} size={150} />
                       </div>
                       <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-3 font-mono">
-                        <Clock size={12} className="text-amber-400 animate-spin" />
+                        <Clock size={12} className="text-warning animate-spin" />
                         <span>Refreshes in {qrTimer}s</span>
                       </div>
                       <p className="text-[11px] text-center mt-1 text-slate-500">Scan in WhatsApp → Linked Devices</p>

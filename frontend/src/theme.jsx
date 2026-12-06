@@ -5,7 +5,7 @@ const ThemeContext = createContext(null);
 const getInitialTheme = () => {
   const stored = localStorage.getItem('waai.theme');
   if (stored === 'light' || stored === 'dark') return stored;
-  return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  return 'light';
 };
 
 export const ThemeProvider = ({ children }) => {

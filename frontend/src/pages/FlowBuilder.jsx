@@ -14,18 +14,19 @@ import {
 import { io } from 'socket.io-client';
 import api from '../api';
 import { SOCKET_URL } from '../config';
+import { useTheme } from '../theme';
 
 const NODE_DEFS = {
-  webhook_trigger: { label: 'Webhook Trigger', color: '#3B82F6', Icon: Zap,            category: 'Triggers',     desc: 'Starts flow via HTTP POST or WhatsApp incoming message' },
-  send_message:    { label: 'Send Message',    color: '#25D366', Icon: MessageSquare,   category: 'WhatsApp',     desc: 'Send WhatsApp message (text, media, buttons, list)' },
-  poll:            { label: 'WhatsApp Poll',   color: '#10B981', Icon: BarChart,        category: 'WhatsApp',     desc: 'Send interactive poll question' },
-  ai_chat:         { label: 'AI Chat',         color: '#8B5CF6', Icon: Bot,             category: 'AI',           desc: 'Generate AI response with multi-turn memory' },
-  condition:       { label: 'Condition',       color: '#F59E0B', Icon: GitBranch,       category: 'Logic',        desc: 'Branch on condition (true/false)' },
-  code_exec:       { label: 'Code (JavaScript)', color: '#EC4899', Icon: Code2,         category: 'Logic',        desc: 'Execute custom JavaScript logic' },
-  delay:           { label: 'Delay',           color: '#F59E0B', Icon: Clock,           category: 'Logic',        desc: 'Wait before next step' },
-  set_variable:    { label: 'Set Variable',    color: '#F59E0B', Icon: Variable,        category: 'Logic',        desc: 'Set context variables' },
-  text_formatter:  { label: 'Text Formatter',  color: '#F59E0B', Icon: Type,            category: 'Logic',        desc: 'Format text with template' },
-  http_request:    { label: 'HTTP Request',    color: '#06B6D4', Icon: Globe,           category: 'Integrations', desc: 'Call external REST API' },
+  webhook_trigger: { label: 'Webhook Trigger', color: '#626262', Icon: Zap,            category: 'Triggers',     desc: 'Starts flow via HTTP POST or WhatsApp incoming message' },
+  send_message:    { label: 'Send Message',    color: '#303030', Icon: MessageSquare,   category: 'WhatsApp',     desc: 'Send WhatsApp message (text, media, buttons, list)' },
+  poll:            { label: 'WhatsApp Poll',   color: '#444444', Icon: BarChart,        category: 'WhatsApp',     desc: 'Send interactive poll question' },
+  ai_chat:         { label: 'AI Chat',         color: '#505050', Icon: Bot,             category: 'AI',           desc: 'Generate AI response with multi-turn memory' },
+  condition:       { label: 'Condition',       color: '#727272', Icon: GitBranch,       category: 'Logic',        desc: 'Branch on condition (true/false)' },
+  code_exec:       { label: 'Code (JavaScript)', color: '#5d5d5d', Icon: Code2,         category: 'Logic',        desc: 'Execute custom JavaScript logic' },
+  delay:           { label: 'Delay',           color: '#858585', Icon: Clock,           category: 'Logic',        desc: 'Wait before next step' },
+  set_variable:    { label: 'Set Variable',    color: '#686868', Icon: Variable,        category: 'Logic',        desc: 'Set context variables' },
+  text_formatter:  { label: 'Text Formatter',  color: '#777777', Icon: Type,            category: 'Logic',        desc: 'Format text with template' },
+  http_request:    { label: 'HTTP Request',    color: '#555555', Icon: Globe,           category: 'Integrations', desc: 'Call external REST API' },
 };
 
 const CATEGORIES = ['Triggers', 'WhatsApp', 'AI', 'Logic', 'Integrations'];
@@ -41,8 +42,8 @@ const TEMPLATES = [
       { id: 'msg-3', type: 'send_message', position: { x: 250, y: 360 }, data: { label: 'Reply Customer', pluginType: 'send_message', to: '{{sender}}', text: '{{aiResponse}}', messageType: 'text' } }
     ],
     edges: [
-      { id: 'e1-2', source: 'trigger-1', target: 'ai-2', animated: true, style: { stroke: '#25D366', strokeWidth: 2 } },
-      { id: 'e2-3', source: 'ai-2', target: 'msg-3', animated: true, style: { stroke: '#25D366', strokeWidth: 2 } }
+      { id: 'e1-2', source: 'trigger-1', target: 'ai-2', animated: true, style: { stroke: '#555555', strokeWidth: 2 } },
+      { id: 'e2-3', source: 'ai-2', target: 'msg-3', animated: true, style: { stroke: '#555555', strokeWidth: 2 } }
     ]
   },
   {
@@ -57,10 +58,10 @@ const TEMPLATES = [
       { id: 'msg-fail', type: 'send_message', position: { x: 380, y: 520 }, data: { label: 'Order Not Found', pluginType: 'send_message', to: '{{sender}}', text: '❌ Sorry, we could not find an order matching your request. Please reply with your exact 6-digit Order ID.', messageType: 'text' } }
     ],
     edges: [
-      { id: 'e1-2', source: 'trigger-1', target: 'http-2', animated: true, style: { stroke: '#25D366', strokeWidth: 2 } },
-      { id: 'e2-3', source: 'http-2', target: 'cond-3', animated: true, style: { stroke: '#25D366', strokeWidth: 2 } },
-      { id: 'e3-success', source: 'cond-3', sourceHandle: 'true', target: 'msg-success', animated: true, style: { stroke: '#10B981', strokeWidth: 2 } },
-      { id: 'e3-fail', source: 'cond-3', sourceHandle: 'false', target: 'msg-fail', animated: true, style: { stroke: '#EF4444', strokeWidth: 2 } }
+      { id: 'e1-2', source: 'trigger-1', target: 'http-2', animated: true, style: { stroke: '#555555', strokeWidth: 2 } },
+      { id: 'e2-3', source: 'http-2', target: 'cond-3', animated: true, style: { stroke: '#555555', strokeWidth: 2 } },
+      { id: 'e3-success', source: 'cond-3', sourceHandle: 'true', target: 'msg-success', animated: true, style: { stroke: '#444444', strokeWidth: 2 } },
+      { id: 'e3-fail', source: 'cond-3', sourceHandle: 'false', target: 'msg-fail', animated: true, style: { stroke: '#888888', strokeWidth: 2 } }
     ]
   },
   {
@@ -74,9 +75,9 @@ const TEMPLATES = [
       { id: 'msg-4', type: 'send_message', position: { x: 250, y: 500 }, data: { label: 'Thank You Message', pluginType: 'send_message', to: '{{sender}}', text: 'Thank you for your valuable feedback! 🙏', messageType: 'text' } }
     ],
     edges: [
-      { id: 'e1-2', source: 'trigger-1', target: 'poll-2', animated: true, style: { stroke: '#25D366', strokeWidth: 2 } },
-      { id: 'e2-3', source: 'poll-2', target: 'delay-3', animated: true, style: { stroke: '#25D366', strokeWidth: 2 } },
-      { id: 'e3-4', source: 'delay-3', target: 'msg-4', animated: true, style: { stroke: '#25D366', strokeWidth: 2 } }
+      { id: 'e1-2', source: 'trigger-1', target: 'poll-2', animated: true, style: { stroke: '#555555', strokeWidth: 2 } },
+      { id: 'e2-3', source: 'poll-2', target: 'delay-3', animated: true, style: { stroke: '#555555', strokeWidth: 2 } },
+      { id: 'e3-4', source: 'delay-3', target: 'msg-4', animated: true, style: { stroke: '#555555', strokeWidth: 2 } }
     ]
   }
 ];
@@ -86,10 +87,10 @@ const NodeShell = ({ nodeType, selected, children, bottomHandles, noTargetHandle
   const { Icon = Zap, color = '#64748b', label = nodeType } = def;
   return (
     <div style={{ borderColor: selected ? color : 'rgba(255,255,255,0.08)' }}
-      className="bg-[#0B1F19] rounded-xl border-2 shadow-2xl min-w-[210px] transition-all select-none">
+      className="bg-surface rounded-xl border-2 shadow-2xl min-w-[210px] transition-all select-none">
       {!noTargetHandle && (
         <Handle type="target" position={Position.Top}
-          style={{ borderColor: color, background: '#0B1F19', width: 12, height: 12, borderWidth: 2 }} />
+          style={{ borderColor: color, background: 'var(--color-background)', width: 12, height: 12, borderWidth: 2 }} />
       )}
       <div style={{ background: color + '18', borderBottomColor: color + '28' }}
         className="px-3 py-2 flex items-center gap-2 border-b rounded-t-[10px]">
@@ -99,7 +100,7 @@ const NodeShell = ({ nodeType, selected, children, bottomHandles, noTargetHandle
       <div className="px-3 py-2.5 space-y-1 text-xs text-slate-400 min-h-[40px]">{children}</div>
       {bottomHandles !== undefined ? bottomHandles : (
         <Handle type="source" position={Position.Bottom}
-          style={{ borderColor: color, background: '#0B1F19', width: 12, height: 12, borderWidth: 2 }} />
+          style={{ borderColor: color, background: 'var(--color-background)', width: 12, height: 12, borderWidth: 2 }} />
       )}
     </div>
   );
@@ -107,9 +108,9 @@ const NodeShell = ({ nodeType, selected, children, bottomHandles, noTargetHandle
 
 const WebhookTriggerNode = ({ data, selected }) => (
   <NodeShell nodeType="webhook_trigger" selected={selected} noTargetHandle>
-    <div className="text-blue-400 font-mono text-[10px]">POST /api/webhook/…</div>
-    {data.keyword && <div className="text-emerald-400 text-[10px]">Keyword: "{data.keyword}"</div>}
-    {data.secret && <div className="text-amber-400 text-[9px] font-mono">🔒 secret set</div>}
+    <div className="text-info font-mono text-[10px]">POST /api/webhook/…</div>
+    {data.keyword && <div className="text-success text-[10px]">Keyword: "{data.keyword}"</div>}
+    {data.secret && <div className="text-warning text-[9px] font-mono">🔒 secret set</div>}
   </NodeShell>
 );
 
@@ -123,7 +124,7 @@ const SendMessageNode = ({ data, selected }) => {
   const type = data.messageType || 'text';
   return (
     <NodeShell nodeType="send_message" selected={selected}>
-      <div className="text-emerald-400 truncate">{data.to || '{{sender}}'}</div>
+      <div className="text-success truncate">{data.to || '{{sender}}'}</div>
       <div className="text-slate-500 text-[10px] flex items-center gap-1">
         <span>{MSG_TYPE_ICON[type] || '💬'}</span>
         <span className="font-medium text-slate-400">{type}</span>
@@ -135,16 +136,16 @@ const SendMessageNode = ({ data, selected }) => {
 
 const PollNode = ({ data, selected }) => (
   <NodeShell nodeType="poll" selected={selected}>
-    <div className="text-emerald-300 font-medium truncate">{data.pollName || 'Poll question'}</div>
+    <div className="text-success font-medium truncate">{data.pollName || 'Poll question'}</div>
     <div className="text-[10px] text-slate-500">{(data.values || []).length || 2} options</div>
   </NodeShell>
 );
 
 const AiChatNode = ({ data, selected }) => (
   <NodeShell nodeType="ai_chat" selected={selected}>
-    <div className="text-purple-400 font-medium">{data.provider || 'openai'} / {data.model || 'gpt-4o'}</div>
+    <div className="text-primary font-medium">{data.provider || 'openai'} / {data.model || 'gpt-4o'}</div>
     <div className="text-slate-500 truncate">{data.prompt || 'Prompt…'}</div>
-    {data.enableHistory && <div className="text-[9px] text-purple-300">🧠 Context Memory Active</div>}
+    {data.enableHistory && <div className="text-[9px] text-primary">Context memory active</div>}
   </NodeShell>
 );
 
@@ -152,32 +153,32 @@ const ConditionNode = ({ data, selected }) => (
   <NodeShell nodeType="condition" selected={selected} bottomHandles={
     <div className="relative" style={{ height: 28 }}>
       <div className="absolute left-0 bottom-0" style={{ width: '50%' }}>
-        <div className="text-center text-[9px] text-emerald-400 font-bold pb-1">TRUE</div>
+        <div className="text-center text-[9px] text-success font-bold pb-1">TRUE</div>
         <Handle type="source" id="true" position={Position.Bottom}
-          style={{ left: '50%', borderColor: '#10B981', background: '#0B1F19', width: 12, height: 12, borderWidth: 2, transform: 'translate(-50%, 50%)' }} />
+          style={{ left: '50%', borderColor: '#444444', background: 'var(--color-background)', width: 12, height: 12, borderWidth: 2, transform: 'translate(-50%, 50%)' }} />
       </div>
       <div className="absolute right-0 bottom-0" style={{ width: '50%' }}>
-        <div className="text-center text-[9px] text-red-400 font-bold pb-1">FALSE</div>
+        <div className="text-center text-[9px] text-danger font-bold pb-1">FALSE</div>
         <Handle type="source" id="false" position={Position.Bottom}
-          style={{ left: '50%', borderColor: '#EF4444', background: '#0B1F19', width: 12, height: 12, borderWidth: 2, transform: 'translate(-50%, 50%)' }} />
+          style={{ left: '50%', borderColor: '#888888', background: 'var(--color-background)', width: 12, height: 12, borderWidth: 2, transform: 'translate(-50%, 50%)' }} />
       </div>
     </div>
   }>
     <div className="text-slate-300 font-mono">{data.variable || 'variable'}</div>
-    <div className="text-slate-500">{data.operator || 'equals'} <span className="text-amber-400">"{data.value || ''}"</span></div>
+    <div className="text-slate-500">{data.operator || 'equals'} <span className="text-warning">"{data.value || ''}"</span></div>
   </NodeShell>
 );
 
 const CodeExecNode = ({ data, selected }) => (
   <NodeShell nodeType="code_exec" selected={selected}>
-    <div className="text-pink-400 font-mono text-[10px]">JavaScript Logic</div>
-    <div className="text-slate-500 text-[10px]">→ <span className="text-amber-400">{data.outputVariable || 'codeResult'}</span></div>
+    <div className="text-primary font-mono text-[10px]">JavaScript Logic</div>
+    <div className="text-slate-500 text-[10px]">→ <span className="text-warning">{data.outputVariable || 'codeResult'}</span></div>
   </NodeShell>
 );
 
 const DelayNode = ({ data, selected }) => (
   <NodeShell nodeType="delay" selected={selected}>
-    <div className="text-amber-400 font-bold">{data.delayMs || 1000} ms</div>
+    <div className="text-warning font-bold">{data.delayMs || 1000} ms</div>
   </NodeShell>
 );
 
@@ -190,13 +191,13 @@ const SetVariableNode = ({ data, selected }) => (
 const TextFormatterNode = ({ data, selected }) => (
   <NodeShell nodeType="text_formatter" selected={selected}>
     <div className="text-slate-300 truncate">{data.template || 'Template…'}</div>
-    <div className="text-slate-500">→ <span className="text-amber-400">{data.outputVariable || 'formattedText'}</span></div>
+    <div className="text-slate-500">→ <span className="text-warning">{data.outputVariable || 'formattedText'}</span></div>
   </NodeShell>
 );
 
 const HttpRequestNode = ({ data, selected }) => (
   <NodeShell nodeType="http_request" selected={selected}>
-    <div className="text-cyan-400 font-bold">{data.method || 'GET'}</div>
+    <div className="text-info font-bold">{data.method || 'GET'}</div>
     <div className="text-slate-500 truncate">{data.url || 'https://…'}</div>
   </NodeShell>
 );
@@ -243,6 +244,7 @@ const FieldLabel = ({ children }) => <span className="text-[10px] uppercase text
 const inputCls = 'w-full bg-background border border-border text-slate-200 text-sm rounded-lg p-2 outline-none focus:border-primary/50';
 
 const FlowBuilder = () => {
+  const { theme } = useTheme();
   const [nodes, setNodes, onNodesChange] = useNodesState(INIT_NODES);
   const [edges, setEdges, onEdgesChange] = useEdgesState(INIT_EDGES);
   const [flows, setFlows] = useState([]);
@@ -287,7 +289,7 @@ const FlowBuilder = () => {
   }, []);
 
   const onConnect = useCallback(
-    (params) => setEdges(eds => addEdge({ ...params, animated: true, style: { stroke: '#25D366', strokeWidth: 2 } }, eds)),
+    (params) => setEdges(eds => addEdge({ ...params, animated: true, style: { stroke: '#555555', strokeWidth: 2 } }, eds)),
     [setEdges]
   );
 
@@ -527,11 +529,11 @@ const FlowBuilder = () => {
       case 'webhook_trigger':
         body = (
           <>
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs space-y-1.5">
-              <div className="text-blue-400 font-bold">Webhook URL</div>
+            <div className="bg-info/10 border border-info/20 rounded-lg p-3 text-xs space-y-1.5">
+            <div className="text-info font-bold">Webhook URL</div>
               <code className="text-slate-300 break-all block text-[10px]">POST /api/webhook/{currentFlowId || ':flowId'}</code>
-              <div className="text-slate-500 text-[10px]">Payload fields available as <code className="text-blue-400">{'{{webhookPayload.field}}'}</code></div>
-              <div className="text-slate-500 text-[10px]">Built-in: <code className="text-blue-400">{'{{sender}}'}</code>, <code className="text-blue-400">{'{{message}}'}</code></div>
+            <div className="text-slate-500 text-[10px]">Payload fields available as <code className="text-info">{'{{webhookPayload.field}}'}</code></div>
+            <div className="text-slate-500 text-[10px]">Built-in: <code className="text-info">{'{{sender}}'}</code>, <code className="text-info">{'{{message}}'}</code></div>
             </div>
             {field('Keyword Filter (WhatsApp Trigger)', 'keyword', { placeholder: 'e.g. order, support, hi' })}
             <p className="text-[10px] text-slate-500 -mt-1">When set, this flow triggers automatically whenever a WhatsApp message contains this keyword.</p>
@@ -604,7 +606,7 @@ const FlowBuilder = () => {
         body = (
           <>
             {agents.length > 0 && (
-              <label className="block bg-purple-500/10 border border-purple-500/20 p-2.5 rounded-lg">
+              <label className="block bg-primary/10 border border-primary/20 p-2.5 rounded-lg">
                 <FieldLabel>Link Saved Agent Profile</FieldLabel>
                 <select
                   value={d.agentId || ''}
@@ -673,8 +675,8 @@ const FlowBuilder = () => {
               ['is_empty', 'is empty'], ['is_not_empty', 'is not empty'],
             ])}
             {field('Compare Value', 'value', { placeholder: 'hello' })}
-            <div className="text-[10px] text-slate-500 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2">
-              Connect <span className="text-emerald-400 font-bold">TRUE</span> for matching handle and <span className="text-red-400 font-bold">FALSE</span> for others.
+            <div className="text-[10px] text-warning bg-warning/10 border border-warning/20 rounded-lg p-2">
+              Connect <span className="text-success font-bold">TRUE</span> for matching handle and <span className="text-danger font-bold">FALSE</span> for others.
             </div>
           </>
         );
@@ -729,7 +731,7 @@ const FlowBuilder = () => {
     }
 
     return (
-      <div className="absolute top-20 right-4 w-[340px] bg-[#0B1F19] border border-border rounded-xl shadow-2xl z-20 flex flex-col"
+      <div className="absolute top-20 right-4 w-[340px] bg-surface border border-border rounded-xl shadow-2xl z-20 flex flex-col"
         style={{ maxHeight: 'calc(100vh - 120px)' }}>
         <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
@@ -758,9 +760,9 @@ const FlowBuilder = () => {
   const toggleCat = (cat) => setOpenCats(p => ({ ...p, [cat]: !p[cat] }));
 
   return (
-    <div className="flex h-[calc(100vh-64px)] overflow-hidden">
+    <div className="flow-builder flex h-[calc(100vh-64px)] overflow-hidden">
 
-      <div className="w-[300px] bg-surface border-r border-border flex flex-col shrink-0 z-10">
+      <div className="flow-sidebar w-[300px] bg-surface border-r border-border flex flex-col shrink-0 z-10">
         <div className="p-4 border-b border-border shrink-0 space-y-2">
           <button onClick={createNewFlow}
             className="w-full bg-primary hover:bg-primary-hover text-white font-medium py-2 rounded-lg flex items-center justify-center gap-2 text-sm transition">
@@ -769,7 +771,7 @@ const FlowBuilder = () => {
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => setShowAiModal(true)}
-              className="w-full bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 font-medium py-1.5 rounded-lg flex items-center justify-center gap-1.5 text-xs transition"
+              className="w-full bg-primary/10 hover:bg-primary/15 text-primary border border-primary/20 font-medium py-1.5 rounded-lg flex items-center justify-center gap-1.5 text-xs transition"
             >
               <Sparkles size={13} /> AI Generator
             </button>
@@ -878,7 +880,7 @@ const FlowBuilder = () => {
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col overflow-hidden relative bg-background">
+      <div className="flow-canvas flex-1 flex flex-col overflow-hidden relative bg-background">
         <div className="flex-1 relative">
           <ReactFlow
             nodes={nodes} edges={edges}
@@ -887,10 +889,10 @@ const FlowBuilder = () => {
             onNodeClick={(_, node) => setSelectedId(node.id)}
             onPaneClick={() => setSelectedId(null)}
             nodeTypes={nodeTypes}
-            colorMode="dark"
+            colorMode={theme}
             fitView
             deleteKeyCode="Delete"
-            defaultEdgeOptions={{ animated: true, style: { stroke: '#25D366', strokeWidth: 2 } }}
+            defaultEdgeOptions={{ animated: true, style: { stroke: '#555555', strokeWidth: 2 } }}
           >
             <Panel position="top-left" className="m-4">
               <div className="bg-surface/90 backdrop-blur border border-border rounded-lg px-3 py-2 flex items-center gap-2">
@@ -918,7 +920,7 @@ const FlowBuilder = () => {
                   {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save
                 </button>
                 <button onClick={runFlow} disabled={running}
-                  className="bg-success text-white px-3 py-1.5 rounded-lg hover:bg-emerald-600 transition flex items-center gap-1.5 text-sm disabled:opacity-60 font-semibold shadow-lg shadow-success/20">
+                  className="bg-success text-white px-3 py-1.5 rounded-lg hover:bg-[#555555] transition flex items-center gap-1.5 text-sm disabled:opacity-60 font-semibold shadow-lg shadow-success/20">
                   {running ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} Test Run
                 </button>
               </div>
@@ -931,16 +933,16 @@ const FlowBuilder = () => {
             </Panel>
 
             <Controls className="bg-surface border-border [&>button]:border-border [&>button]:bg-surface [&>button]:fill-slate-400 [&>button:hover]:bg-background" />
-            <MiniMap nodeColor={n => NODE_DEFS[n.type]?.color || '#334155'} maskColor="rgba(6,19,15,0.8)"
+            <MiniMap nodeColor={n => NODE_DEFS[n.type]?.color || '#555555'} maskColor={theme === 'dark' ? 'rgba(17,17,17,0.75)' : 'rgba(244,244,244,0.72)'}
               className="bg-surface border border-border" />
-            <Background variant="dots" gap={20} size={1} color="#1D3A31" />
+            <Background variant="dots" gap={20} size={1} color={theme === 'dark' ? '#393939' : '#d9d9d9'} />
           </ReactFlow>
 
           {renderSettings()}
         </div>
 
         {showLogs && (
-          <div className="border-t border-border bg-[#06130F] shrink-0 h-52 flex flex-col">
+          <div className="border-t border-border bg-background shrink-0 h-52 flex flex-col">
             <div className="flex items-center justify-between px-4 py-2 border-b border-border shrink-0">
               <div className="flex items-center gap-2">
                 {running && <Loader2 size={11} className="animate-spin text-primary" />}
@@ -978,7 +980,7 @@ const FlowBuilder = () => {
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-surface border border-border rounded-xl p-6 w-full max-w-lg space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-purple-400">
+              <div className="flex items-center gap-2 text-primary">
                 <Sparkles size={20} />
                 <h3 className="text-lg font-bold text-white">AI Flow Generator</h3>
               </div>
@@ -994,7 +996,7 @@ const FlowBuilder = () => {
               value={aiPrompt}
               onChange={e => setAiPrompt(e.target.value)}
               placeholder="e.g. Create a customer support bot that greets user, calls an API to check order status, branches on response, and replies on WhatsApp."
-              className="w-full bg-background border border-border text-slate-200 text-xs rounded-lg p-3 outline-none focus:border-purple-500"
+              className="w-full bg-background border border-border text-slate-200 text-xs rounded-lg p-3 outline-none focus:border-primary"
             />
             <div className="space-y-1">
               <div className="text-[10px] uppercase text-slate-500 font-bold">Quick Prompts:</div>
@@ -1007,7 +1009,7 @@ const FlowBuilder = () => {
                   <button
                     key={p}
                     onClick={() => setAiPrompt(p)}
-                    className="text-[10px] bg-background hover:bg-surface border border-border text-slate-400 hover:text-purple-300 px-2 py-1 rounded"
+                    className="text-[10px] bg-background hover:bg-surface border border-border text-slate-400 hover:text-primary px-2 py-1 rounded"
                   >
                     {p}
                   </button>
@@ -1024,7 +1026,7 @@ const FlowBuilder = () => {
               <button
                 onClick={handleGenerateWithAi}
                 disabled={aiGenerating || !aiPrompt.trim()}
-                className="px-5 py-2 text-xs text-white bg-purple-600 hover:bg-purple-700 font-bold rounded-lg flex items-center gap-1.5 shadow-lg shadow-purple-600/20 disabled:opacity-50"
+                className="px-5 py-2 text-xs text-white bg-primary hover:bg-primary-hover font-bold rounded-lg flex items-center gap-1.5 shadow-lg shadow-primary/20 disabled:opacity-50"
               >
                 {aiGenerating ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
                 Generate Workflow

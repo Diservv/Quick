@@ -17,7 +17,9 @@ import authRoutes, { requireAuth, verifyToken } from './auth.js';
 import { dataPath } from './paths.js';
 import { baileyService } from './baileys/index.js';
 
-dotenv.config();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 export const logBuffer = [];
 
@@ -55,8 +57,6 @@ export const logger = pino(
 
 const app = express();
 const server = createServer(app);
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 const frontendDist = path.resolve(__dirname, '../../frontend/dist');
 
 const corsOrigins = process.env.CORS_ORIGINS

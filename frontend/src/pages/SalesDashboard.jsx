@@ -34,13 +34,17 @@ const SalesDashboard = () => {
   const newLeads = leads.filter((lead) => lead.status === 'NEW').length;
 
   return (
-    <div className="p-6 md:p-8 max-w-[1400px] mx-auto">
-      <div className="flex items-center justify-between mb-8 gap-4">
+    <div className="p-5 md:p-8 max-w-[1400px] mx-auto">
+      <div className="dashboard-hero flex flex-col sm:flex-row sm:items-end justify-between mb-7 gap-5 rounded-3xl p-6 md:p-8">
         <div>
-          <h1 className="text-3xl font-bold text-white">Sales Dashboard</h1>
-          <p className="text-slate-400 mt-2 text-sm">Shared leads and pipeline for your selected section.</p>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-white/85">
+            <span className="h-1.5 w-1.5 rounded-full bg-white/70" />
+            SALES WORKSPACE
+          </div>
+          <h1 className="text-3xl md:text-4xl font-semibold text-white">Your pipeline, at a glance.</h1>
+          <p className="text-white/65 mt-2 text-sm">Shared leads and progress for your selected section.</p>
         </div>
-        <button onClick={loadLeads} className="flex items-center gap-2 bg-surface border border-border text-slate-300 px-4 py-2 rounded-lg text-sm hover:text-white">
+        <button onClick={loadLeads} className="flex items-center gap-2 bg-white/10 border border-white/15 text-white px-4 py-2.5 rounded-xl text-sm hover:bg-white/15">
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           Refresh
         </button>
@@ -48,18 +52,21 @@ const SalesDashboard = () => {
 
       {error && <div role="alert" className="bg-danger-bg border border-danger/20 text-danger rounded-lg p-3 mb-6 text-sm">{error}</div>}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-7">
         {[
-          { label: 'Section leads', value: leads.length, icon: ContactRound, color: 'text-primary' },
-          { label: 'Open pipeline', value: openLeads, icon: TrendingUp, color: 'text-info' },
-          { label: 'Won', value: wonLeads, icon: ContactRound, color: 'text-success' }
-        ].map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="bg-surface border border-border rounded-xl p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">{label}</p>
-              <p className="text-3xl font-bold text-white mt-2">{loading ? '—' : value}</p>
+          { label: 'Section leads', value: leads.length, icon: ContactRound, color: 'text-primary', caption: 'All assigned prospects' },
+          { label: 'Open pipeline', value: openLeads, icon: TrendingUp, color: 'text-info', caption: 'Active opportunities' },
+          { label: 'Won', value: wonLeads, icon: ContactRound, color: 'text-success', caption: 'Successfully closed' }
+        ].map(({ label, value, icon: Icon, color, caption }) => (
+          <div key={label} className="bg-surface border border-border rounded-2xl p-5 flex items-start justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{label}</p>
+              <p className="text-3xl font-semibold tracking-tight text-white mt-3">{loading ? '—' : value}</p>
+              <p className="text-xs text-slate-500 mt-1.5">{caption}</p>
             </div>
-            <Icon size={24} className={color} />
+            <div className="rounded-xl bg-primary/10 p-3">
+              <Icon size={20} className={color} />
+            </div>
           </div>
         ))}
       </div>

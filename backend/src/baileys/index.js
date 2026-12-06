@@ -12,6 +12,7 @@ import {
   MessageStore,
   createAntiDeleteHandler,
   createMessageStoreHandler,
+  downloadMediaMessage,
   normalizePhoneToJid,
   parseJid,
   plotJid,
@@ -32,12 +33,42 @@ import {
   generateCombinedButtons
 } from '@innovatorssoft/baileys';
 import { Boom } from '@hapi/boom';
+import { randomUUID } from 'node:crypto';
 import { logger, io } from '../app.js';
 import { prisma } from '../database/index.js';
 import qrcode from 'qrcode-terminal';
 import path from 'path';
 import fs from 'fs';
 import { dataPath } from '../paths.js';
+
+const getMediaContent = (content) => {
+  let current = content;
+  for (let depth = 0; depth < 5; depth += 1) {
+    const wrapped = current?.ephemeralMessage?.message
+      || current?.viewOnceMessage?.message
+      || current?.viewOnceMessageV2?.message
+      || current?.documentWithCaptionMessage?.message;
+    if (!wrapped) break;
+    current = wrapped;
+  }
+
+  const mediaEntry = Object.entries(current || {}).find(([key, value]) => (
+    value && /^(image|video|audio|document|sticker)Message$/.test(key)
+  ));
+  if (!mediaEntry) return null;
+  const [key, media] = mediaEntry;
+  return { type: key.replace(/Message$/, '').toLowerCase(), media };
+};
+
+const extensionForMimeType = (mimeType) => ({
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'video/mp4': '.mp4',
+  'audio/ogg': '.ogg',
+  'audio/mpeg': '.mp3',
+  'application/pdf': '.pdf'
+}[mimeType] || '');
 
 class BaileysService {
   constructor() {
@@ -590,6 +621,7 @@ class BaileysService {
       || '';
 
     const sender = msg.key.participant || remoteJid;
+    const mediaContent = getMediaContent(m);
 
     try {
       const phone = remoteJid.endsWith('@s.whatsapp.net')
@@ -598,6 +630,46 @@ class BaileysService {
       const lead = phone
         ? await prisma.lead.findFirst({ where: { normalizedPhone: phone }, select: { id: true } })
         : null;
+      let storedText = text;
+      if (mediaContent) {
+        try {
+          const buffer = await downloadMediaMessage(msg, 'buffer', {}, {
+            logger,
+            reuploadRequest: (message) => sock.updateMediaMessage(message)
+          });
+          const mimeType = mediaContent.media.mimetype || 'application/octet-stream';
+          const suppliedExtension = path.extname(String(mediaContent.media.fileName || ''));
+          const extension = /^\.[a-z0-9]{1,10}$/i.test(suppliedExtension)
+            ? suppliedExtension.toLowerCase()
+            : extensionForMimeType(mimeType);
+          const filename = `whatsapp-${randomUUID()}${extension}`;
+          const filePath = dataPath('uploads', filename);
+          fs.mkdirSync(path.dirname(filePath), { recursive: true });
+          fs.writeFileSync(filePath, buffer);
+          const originalName = String(mediaContent.media.fileName || `${mediaContent.type}${extension}`).split(/[\\/]/).pop();
+          const asset = await prisma.fileAsset.create({
+            data: {
+              originalName,
+              filename,
+              mimeType,
+              size: buffer.length,
+              path: filePath
+            }
+          });
+          storedText = JSON.stringify({
+            __quickyChatAttachment: 1,
+            type: mediaContent.type,
+            url: `/uploads/${encodeURIComponent(asset.filename)}`,
+            fileName: asset.originalName,
+            mimeType: asset.mimeType,
+            size: asset.size,
+            caption: text
+          });
+        } catch (error) {
+          logger.warn({ error, sessionId, remoteJid, messageId: msg.key.id }, 'Unable to save incoming WhatsApp media');
+          storedText = text || `[${mediaContent.type} attachment]`;
+        }
+      }
       const savedMessage = await prisma.message.create({
         data: {
           leadId: lead?.id || null,
@@ -606,7 +678,7 @@ class BaileysService {
           sender,
           sessionId,
           contactName: msg.pushName || null,
-          text,
+          text: storedText,
           timestamp: Math.floor(Date.now() / 1000)
         }
       });
@@ -616,7 +688,7 @@ class BaileysService {
       io.emit('chat:update', {
         remoteJid,
         sender,
-        lastText: text,
+        lastText: storedText,
         lastMessageAt: savedMessage.createdAt,
         message: savedMessage
       });

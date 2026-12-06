@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 import api from '../api';
 
-const colors = ['#25D366', '#128C7E', '#34B7F1', '#10B981', '#F59E0B', '#075E54'];
+const colors = ['#252525', '#414141', '#5d5d5d', '#797979', '#969696', '#b3b3b3'];
 
 const emptyDashboard = {
   analytics: { totals: {}, recentMessagesByDay: {} },
@@ -39,20 +39,18 @@ const lastSevenDays = () => {
 const normalizeArray = (value) => Array.isArray(value) ? value : value?.value || [];
 
 const KPICard = ({ title, value, icon: Icon, iconBg, iconColor, status, statusColor, subtext }) => (
-  <div className="bg-surface border border-border rounded-xl p-5 flex flex-col justify-between hover:border-slate-700 transition duration-200">
-    <div className="flex items-start justify-between mb-4 gap-3">
-      <div className={`p-3 rounded-xl ${iconBg}`}>
-        <Icon size={24} className={iconColor} />
-      </div>
-      <div className="text-right">
-        <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">{title}</p>
-        <h3 className="text-2xl font-bold text-white mt-1">{value}</h3>
+  <div className="dashboard-kpi bg-surface border border-border rounded-2xl p-5 flex flex-col justify-between hover:border-primary/30 transition duration-200">
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{title}</p>
+      <div className={`dashboard-kpi-icon p-2.5 rounded-xl ${iconBg}`}>
+        <Icon size={19} className={iconColor} />
       </div>
     </div>
-    <div className="flex items-center space-x-2 text-xs">
+    <h3 className="dashboard-kpi-value text-[2rem] leading-none font-semibold tracking-tight text-white mt-5">{value}</h3>
+    <div className="flex items-center gap-1.5 text-xs mt-3">
       <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: statusColor }} />
-      <span style={{ color: statusColor }} className="font-medium">{status}</span>
-      <span className="text-slate-500">{subtext}</span>
+      <span style={{ color: statusColor }} className="font-semibold">{status}</span>
+      <span className="text-slate-500">· {subtext}</span>
     </div>
   </div>
 );
@@ -60,7 +58,7 @@ const KPICard = ({ title, value, icon: Icon, iconBg, iconColor, status, statusCo
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-surface border border-border p-3 rounded-lg shadow-xl">
+    <div className="bg-surface border border-border p-3 rounded-xl shadow-xl">
       <p className="text-slate-400 text-xs mb-1">{label}</p>
       <p className="text-white font-bold text-lg">{payload[0].value}</p>
     </div>
@@ -182,20 +180,24 @@ const Dashboard = () => {
   }, [data]);
 
   return (
-    <div className="p-6 md:p-8 max-w-[1600px] mx-auto">
-      <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+    <div className="p-5 md:p-8 max-w-[1600px] mx-auto">
+      <div className="dashboard-hero flex flex-col md:flex-row md:items-end justify-between mb-7 gap-5 rounded-3xl p-6 md:p-8">
         <div>
-          <h1 className="text-3xl font-bold text-white">Dashboard</h1>
-          <p className="text-slate-400 mt-2 text-sm">
-            Live operational data from your local backend. Empty cards mean no records exist yet.
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-white/85">
+            <span className="h-1.5 w-1.5 rounded-full bg-white/70" />
+            OPERATIONS OVERVIEW
+          </div>
+          <h1 className="text-3xl md:text-4xl font-semibold text-white">Conversations, in view.</h1>
+          <p className="text-white/65 mt-2 text-sm">
+            Messages, connections and automations across your workspace.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={loadDashboard} className="flex items-center gap-2 bg-surface border border-border text-slate-300 px-4 py-2 rounded-lg text-sm font-medium hover:text-white hover:border-slate-600 transition">
+          <button onClick={loadDashboard} className="flex items-center gap-2 bg-white/10 border border-white/15 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-white/15 transition">
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
-          <Link to="/flows" className="flex items-center gap-2 bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg shadow-primary/20 transition">
+          <Link to="/flows" className="flex items-center gap-2 bg-white text-[#1a1a1a] px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-black/10 transition hover:-translate-y-0.5">
             <GitBranch size={16} />
             Flow Builder
           </Link>
@@ -208,13 +210,13 @@ const Dashboard = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5 mb-8">
-        <KPICard title="Sessions" value={`${derived.connectedSessions}/${data.sessions.length}`} icon={Phone} iconBg="bg-success-bg" iconColor="text-success" status={`${derived.connectedSessions} connected`} statusColor="#10B981" subtext={`${data.sessions.length} total`} />
-        <KPICard title="Flows" value={data.flows.length || 0} icon={GitBranch} iconBg="bg-primary/20" iconColor="text-primary" status={`${derived.activeFlows} active`} statusColor={derived.activeFlows ? '#10B981' : '#F59E0B'} subtext="automation flows" />
-        <KPICard title="Messages Today" value={derived.messagesToday} icon={MessageSquare} iconBg="bg-info/20" iconColor="text-info" status={`${derived.totals.messages || 0} total`} statusColor="#3B82F6" subtext="stored messages" />
-        <KPICard title="Executions" value={derived.totals.executions || 0} icon={Play} iconBg="bg-warning/20" iconColor="text-warning" status={`${derived.failedExecutions} failed`} statusColor={derived.failedExecutions ? '#EF4444' : '#10B981'} subtext={`${derived.completedExecutions} completed`} />
-        <KPICard title="AI Providers" value={derived.enabledProviders} icon={Bot} iconBg="bg-danger-bg" iconColor="text-danger" status={`${(data.providers.providers || []).length} configured`} statusColor={derived.enabledProviders ? '#10B981' : '#F59E0B'} subtext="enabled providers" />
-        <KPICard title="System" value={derived.systemHealthy ? 'Healthy' : 'Issues'} icon={Server} iconBg="bg-[#0D9488]/20" iconColor="text-[#14B8A6]" status={`${derived.errorLogs} errors`} statusColor={derived.systemHealthy ? '#10B981' : '#EF4444'} subtext={`${data.logs.length} logs`} />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-7">
+        <KPICard title="Sessions" value={`${derived.connectedSessions}/${data.sessions.length}`} icon={Phone} iconBg="bg-success-bg" iconColor="text-success" status={`${derived.connectedSessions} connected`} statusColor="#555555" subtext={`${data.sessions.length} total`} />
+        <KPICard title="Flows" value={data.flows.length || 0} icon={GitBranch} iconBg="bg-primary/10" iconColor="text-primary" status={`${derived.activeFlows} active`} statusColor={derived.activeFlows ? '#555555' : '#888888'} subtext="automation flows" />
+        <KPICard title="Messages Today" value={derived.messagesToday} icon={MessageSquare} iconBg="bg-info/10" iconColor="text-info" status={`${derived.totals.messages || 0} total`} statusColor="#666666" subtext="stored messages" />
+        <KPICard title="Executions" value={derived.totals.executions || 0} icon={Play} iconBg="bg-warning/10" iconColor="text-warning" status={`${derived.failedExecutions} failed`} statusColor={derived.failedExecutions ? '#777777' : '#555555'} subtext={`${derived.completedExecutions} completed`} />
+        <KPICard title="AI Providers" value={derived.enabledProviders} icon={Bot} iconBg="bg-danger-bg" iconColor="text-danger" status={`${(data.providers.providers || []).length} configured`} statusColor={derived.enabledProviders ? '#555555' : '#888888'} subtext="enabled providers" />
+        <KPICard title="System" value={derived.systemHealthy ? 'Healthy' : 'Issues'} icon={Server} iconBg="bg-[#555555]/10" iconColor="text-[#555555]" status={`${derived.errorLogs} errors`} statusColor={derived.systemHealthy ? '#555555' : '#777777'} subtext={`${data.logs.length} logs`} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-8">
@@ -228,10 +230,10 @@ const Dashboard = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={derived.messageSeries} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                  <XAxis dataKey="name" stroke="#64748B" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#64748B" fontSize={10} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="name" stroke="#888888" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#888888" fontSize={10} tickLine={false} axisLine={false} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Line type="monotone" dataKey="value" stroke="#25D366" strokeWidth={3} dot={{ r: 4, fill: '#25D366', strokeWidth: 0 }} activeDot={{ r: 6, fill: '#fff', stroke: '#128C7E', strokeWidth: 2 }} />
+                  <Line type="monotone" dataKey="value" stroke="#333333" strokeWidth={2.5} dot={{ r: 3, fill: '#333333', strokeWidth: 0 }} activeDot={{ r: 5, fill: '#fff', stroke: '#333333', strokeWidth: 2 }} />
                 </LineChart>
               </ResponsiveContainer>
             ) : <EmptyState text="No messages recorded in the last 7 days." />}
@@ -250,7 +252,7 @@ const Dashboard = () => {
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={derived.providerSeries} cx="50%" cy="50%" innerRadius={58} outerRadius={78} paddingAngle={2} dataKey="value" stroke="none">
-                        {derived.providerSeries.map((entry, index) => <Cell key={entry.name} fill={entry.value ? entry.color : '#334155'} />)}
+                        {derived.providerSeries.map((entry, index) => <Cell key={entry.name} fill={entry.value ? entry.color : '#d5d5d5'} />)}
                       </Pie>
                     </PieChart>
                   </ResponsiveContainer>
@@ -263,7 +265,7 @@ const Dashboard = () => {
                   {data.providers.providers.map((provider, index) => (
                     <div key={provider.id} className="flex items-center justify-between gap-3">
                       <div className="flex items-center space-x-2">
-                        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: provider.enabled ? colors[index % colors.length] : '#64748B' }} />
+                        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: provider.enabled ? colors[index % colors.length] : '#bdbdbd' }} />
                         <span className="text-xs font-medium text-slate-300">{provider.name}</span>
                       </div>
                       <StatusBadge status={provider.enabled ? 'active' : 'disabled'} />
@@ -285,10 +287,10 @@ const Dashboard = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={derived.executionSeries} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                  <XAxis dataKey="name" stroke="#64748B" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#64748B" fontSize={10} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="name" stroke="#888888" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#888888" fontSize={10} tickLine={false} axisLine={false} />
                   <Tooltip cursor={{ fill: 'var(--color-border)' }} content={<CustomTooltip />} />
-                  <Bar dataKey="value" fill="#25D366" radius={[4, 4, 0, 0]} barSize={18} />
+                  <Bar dataKey="value" fill="#444444" radius={[5, 5, 0, 0]} barSize={18} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <EmptyState text="No flow executions yet." />}
