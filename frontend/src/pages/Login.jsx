@@ -32,8 +32,8 @@ const Login = () => {
             <BotMessageSquare className="text-primary" size={22} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">Quick agent</h1>
-            <p className="text-sm text-slate-400">Sign in to manage automation features.</p>
+            <h1 className="brand-font text-2xl font-bold text-white">Quicky Chat</h1>
+            <p className="text-sm text-slate-400">Sign in to manage your conversations and leads.</p>
           </div>
         </div>
 

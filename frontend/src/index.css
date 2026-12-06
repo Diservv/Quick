@@ -38,6 +38,10 @@ body {
   font-family: 'Inter', system-ui, sans-serif;
 }
 
+.brand-font {
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+}
+
 #app {
   min-height: 100vh;
 }

@@ -1,14 +1,20 @@
 import { prisma } from '../database/index.js';
 import { logger } from '../app.js';
 import { baileyService } from '../baileys/index.js';
+import { salesSectionIds } from '../auth/sections.js';
 
 export const getSessions = async (req, res) => {
   try {
-    const sessions = await prisma.session.findMany({ orderBy: { createdAt: 'asc' } });
+    const sessions = await prisma.session.findMany({
+      ...(req.user.role === 'SALES'
+        ? { where: { sectionId: { in: salesSectionIds(req) } } }
+        : {}),
+      orderBy: { createdAt: 'asc' }
+    });
     const sessionsWithQr = sessions.map(s => ({
       ...s,
-      qr: baileyService.qrCache.get(s.sessionId) || null,
-      pairingCode: baileyService.pairingCodeCache.get(s.sessionId) || null
+      qr: req.user.role === 'SALES' ? null : baileyService.qrCache.get(s.sessionId) || null,
+      pairingCode: req.user.role === 'SALES' ? null : baileyService.pairingCodeCache.get(s.sessionId) || null
     }));
     res.json(sessionsWithQr);
   } catch (error) {
@@ -61,8 +67,17 @@ export const createSession = async (req, res) => {
       return res.status(400).json({ error: 'Session ID already exists' });
     }
 
+    const sectionId = req.headers['x-section-id'];
+    if (sectionId && req.user?.organizationId) {
+      const section = await prisma.section.findFirst({
+        where: { id: String(sectionId), organizationId: req.user.organizationId },
+        select: { id: true }
+      });
+      if (!section) return res.status(400).json({ error: 'Selected section is invalid' });
+    }
+
     const session = await prisma.session.create({
-      data: { sessionId, name, status: 'CONNECTING' }
+      data: { sessionId, name, status: 'CONNECTING', sectionId: sectionId ? String(sectionId) : null }
     });
 
     baileyService.startSession(sessionId);
@@ -76,11 +91,21 @@ export const createSession = async (req, res) => {
 
 export const updateSession = async (req, res) => {
   const { id } = req.params;
-  const { name } = req.body;
+  const { name, sectionId } = req.body;
   try {
+    if (sectionId && req.user?.organizationId) {
+      const section = await prisma.section.findFirst({
+        where: { id: sectionId, organizationId: req.user.organizationId },
+        select: { id: true }
+      });
+      if (!section) return res.status(400).json({ error: 'Selected section is invalid' });
+    }
     const session = await prisma.session.update({
       where: { id },
-      data: { name: name || undefined }
+      data: {
+        name: name || undefined,
+        ...(sectionId === undefined ? {} : { sectionId: sectionId || null })
+      }
     });
     res.json(session);
   } catch (error) {

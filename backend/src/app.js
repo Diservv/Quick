@@ -8,7 +8,8 @@ import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
 import dotenv from 'dotenv';
 import pino from 'pino';
-import { connectDB } from './database/index.js';
+import { connectDB, prisma } from './database/index.js';
+import { bootstrapDatabase } from './database/bootstrap.js';
 import mainRoutes from './routes/index.js';
 import webhookRoutes from './routes/webhook.routes.js';
 import { pluginLoader } from './plugins/loader.js';
@@ -62,7 +63,7 @@ const corsOrigins = process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim())
   : '*';
 
-const corsOptions = { origin: corsOrigins, methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'] };
+const corsOptions = { origin: corsOrigins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] };
 
 export const io = new Server(server, { cors: corsOptions });
 
@@ -91,7 +92,8 @@ app.get('/api/status', (req, res) => {
   res.json({ status: 'ok', uptime: process.uptime() });
 });
 
-app.use('/api/auth', authLimiter, authRoutes);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth', authRoutes);
 app.use('/api/webhook', apiLimiter, webhookRoutes);
 app.use('/api', apiLimiter, requireAuth, mainRoutes);
 
@@ -103,15 +105,29 @@ app.get('*', (req, res, next) => {
 
 app.use((err, req, res, next) => {
   logger.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+  const status = err.code === 'P2002' ? 409 : (err.status || 500);
+  const message = err.code === 'P2002'
+    ? 'A record with the same unique value already exists'
+    : err.message || 'Internal server error';
+  res.status(status).json({ error: message });
 });
 
 io.use((socket, next) => {
-  if (process.env.AUTH_DISABLED === 'true') return next();
+  if (process.env.AUTH_DISABLED === 'true' && process.env.NODE_ENV !== 'production') return next();
   const token = socket.handshake.auth?.token
     || (socket.handshake.headers?.authorization || '').replace('Bearer ', '');
-  if (!token || !verifyToken(token)) return next(new Error('Unauthorized'));
-  next();
+  const payload = verifyToken(token);
+  if (!payload) return next(new Error('Unauthorized'));
+  prisma.user.findUnique({ where: { id: payload.sub } })
+    .then((user) => {
+      if (!user || !user.isActive || !['ADMIN', 'MANAGER'].includes(user.role)) {
+        return next(new Error('Unauthorized'));
+      }
+      socket.data.user = { id: user.id, role: user.role };
+      socket.join(`user:${user.id}`);
+      next();
+    })
+    .catch(next);
 });
 
 io.on('connection', (socket) => {
@@ -129,6 +145,7 @@ server.listen(PORT, () => {
 
   connectDB()
     .then(async () => {
+      await bootstrapDatabase();
       await pluginLoader.loadPlugins();
       await baileyService.init();
     })

@@ -3,12 +3,13 @@ import {
   Bot, Play, MessageSquare, MessagesSquare, Megaphone, Webhook, Code2,
   Cpu, Puzzle, Folder, BarChart2, Settings, Globe, FileText, Plus, Trash2,
   RefreshCw, Save, Send, Upload, Power, Copy, CheckCircle2, XCircle, ChevronRight,
-  Mic, Square, Check, FileSpreadsheet, Edit3, AlertTriangle, Clock
+  Mic, Square, Check, FileSpreadsheet, Edit3, AlertTriangle, Clock, Search, ContactRound
 } from 'lucide-react';
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { io } from 'socket.io-client';
 import { API_BASE_URL, SOCKET_URL } from '../config';
 import api from '../api';
+import { useAuth } from '../auth';
 
 const formatDate = (value) => value ? new Date(value).toLocaleString() : '-';
 
@@ -86,7 +87,7 @@ const useResource = (path, initial = []) => {
   const [data, setData] = useState(initial);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -97,8 +98,8 @@ const useResource = (path, initial = []) => {
     } finally {
       setLoading(false);
     }
-  };
-  useEffect(() => { load(); }, [path]);
+  }, [path]);
+  useEffect(() => { load(); }, [load]);
   return { data, setData, loading, error, load };
 };
 
@@ -259,21 +260,66 @@ export const ExecutionsPage = () => {
 
 export const ConversationsPage = () => {
   const { data: conversations, load } = useResource('/modules/conversations');
+  const auth = useAuth();
   const sessions = useSessions();
   const [selected, setSelected] = useState(null);
   const [messages, setMessages] = useState([]);
   const [reply, setReply] = useState({ sessionId: '', text: '' });
+  const [leads, setLeads] = useState([]);
+  const [leadSearch, setLeadSearch] = useState('');
+  const [chatSearch, setChatSearch] = useState('');
+  const [showLeadPicker, setShowLeadPicker] = useState(false);
+  const [leadLoading, setLeadLoading] = useState(false);
+  const [chatError, setChatError] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState(null);
   const messagesEndRef = useRef(null);
 
-  const open = async (conversation) => {
+  const loadLeads = useCallback(async () => {
+    setLeadLoading(true);
+    setChatError('');
+    try {
+      const response = await api.get('/leads');
+      setLeads(response.data);
+    } catch (error) {
+      setChatError(error.response?.data?.error || error.message);
+    } finally {
+      setLeadLoading(false);
+    }
+  }, [auth.activeSectionId]);
+
+  const open = useCallback(async (conversation) => {
     setSelected(conversation);
-    const res = await api.get(`/modules/messages?remoteJid=${encodeURIComponent(conversation.remoteJid)}`);
-    setMessages(res.data.reverse());
-  };
+    setChatError('');
+    try {
+      const res = await api.get(`/modules/messages?remoteJid=${encodeURIComponent(conversation.remoteJid)}`);
+      setMessages(res.data.reverse());
+    } catch (error) {
+      setMessages([]);
+      setChatError(error.response?.data?.error || error.message);
+    }
+  }, []);
+
+  useEffect(() => { loadLeads(); }, [loadLeads]);
 
   useEffect(() => {
+    if (!sessions.length) return;
+    setReply((current) => {
+      if (sessions.some((session) => session.sessionId === current.sessionId)) return current;
+      const preferred = sessions.find((session) => session.status === 'CONNECTED') || sessions[0];
+      return { ...current, sessionId: preferred.sessionId };
+    });
+  }, [sessions]);
+
+  useEffect(() => {
+    if (auth.user?.role === 'SALES') {
+      const interval = setInterval(() => {
+        load();
+        if (selected) open(selected).catch(() => {});
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+
     const socket = io(SOCKET_URL, {
       auth: { token: localStorage.getItem('waai.auth.token') }
     });
@@ -294,7 +340,7 @@ export const ConversationsPage = () => {
       socket.off('chat:update');
       socket.disconnect();
     };
-  }, [selected, load]);
+  }, [auth.user?.role, selected, load, open]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -316,6 +362,44 @@ export const ConversationsPage = () => {
       alert(err.response?.data?.error || 'Failed to send message');
     }
   };
+
+  const startConversation = async (lead) => {
+    const phone = String(lead.normalizedPhone || lead.phone || '').replace(/\D/g, '');
+    if (!phone) {
+      setChatError('This lead does not have a valid phone number.');
+      return;
+    }
+    const remoteJid = `${phone}@s.whatsapp.net`;
+    const existing = conversations.find((conversation) =>
+      conversation.leadId === lead.id || conversation.remoteJid === remoteJid
+    );
+    await open(existing || {
+      remoteJid,
+      leadId: lead.id,
+      contactName: lead.name,
+      company: lead.company,
+      phone: lead.phone || phone,
+      lastText: '',
+      lastMessageAt: lead.updatedAt,
+      messageCount: 0
+    });
+    setShowLeadPicker(false);
+  };
+
+  const filteredConversations = conversations.filter((conversation) => {
+    const search = chatSearch.trim().toLowerCase();
+    return !search || [
+      conversation.contactName,
+      conversation.company,
+      conversation.phone,
+      conversation.remoteJid,
+      conversation.lastText
+    ].some((value) => String(value || '').toLowerCase().includes(search));
+  });
+  const filteredLeads = leads.filter((lead) => {
+    const search = leadSearch.trim().toLowerCase();
+    return !search || [lead.name, lead.company, lead.phone].some((value) => String(value || '').toLowerCase().includes(search));
+  });
 
   const startVoiceRecording = async () => {
     try {
@@ -361,35 +445,99 @@ export const ConversationsPage = () => {
   };
 
   return (
-    <Page title="Conversations" description="Live real-time WhatsApp inbox with instant messaging and voice notes." icon={MessageSquare}>
-      <div className="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-5">
-        <Panel title="Contacts">
-          {conversations.length === 0 ? <Empty text="No conversations yet." /> : (
-            <div className="space-y-2 max-h-[550px] overflow-y-auto custom-scrollbar pr-1">
-              {conversations.map((item) => (
-                <button
-                  key={item.remoteJid}
-                  onClick={() => open(item)}
-                  className={`w-full text-left p-3 rounded-xl border transition ${selected?.remoteJid === item.remoteJid ? 'border-primary bg-primary/15 text-white' : 'border-border bg-background hover:border-slate-600 text-slate-300'}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-sm truncate">{item.remoteJid}</span>
-                    <span className="text-[10px] text-slate-500">{item.lastMessageAt ? new Date(item.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
-                  </div>
-                  <div className="text-xs text-slate-400 truncate mt-1">{item.lastText || 'Media message'}</div>
-                  <div className="text-[10px] text-slate-500 mt-1.5 flex items-center gap-1">
-                    <span className="bg-surface px-1.5 py-0.5 rounded border border-border">{item.messageCount} msgs</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
+    <Page title="Conversations" description="WhatsApp-style inbox for chats and CRM contacts." icon={MessageSquare}>
+      <div className="grid grid-cols-1 xl:grid-cols-[370px_1fr] gap-5 min-h-[680px]">
+        <Panel className="h-[680px] flex flex-col">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-semibold text-white">{showLeadPicker ? 'Start a conversation' : 'Chats'}</h2>
+            <button
+              onClick={() => {
+                setShowLeadPicker((current) => !current);
+                setChatError('');
+                if (!showLeadPicker) loadLeads();
+              }}
+              className="text-xs bg-primary text-white rounded-lg px-3 py-2 hover:bg-primary-hover"
+            >
+              {showLeadPicker ? 'Back to chats' : '+ New chat'}
+            </button>
+          </div>
+          <div className="relative mb-4">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input
+              value={showLeadPicker ? leadSearch : chatSearch}
+              onChange={(event) => showLeadPicker ? setLeadSearch(event.target.value) : setChatSearch(event.target.value)}
+              placeholder={showLeadPicker ? 'Search leads by name or phone' : 'Search chats'}
+              className="w-full bg-background border border-border rounded-lg pl-9 pr-3 py-2 text-sm text-slate-200 placeholder:text-slate-500"
+            />
+          </div>
+          {chatError && <div role="alert" className="text-xs text-danger mb-3">{chatError}</div>}
+          <div className="flex-1 overflow-y-auto custom-scrollbar space-y-1">
+            {showLeadPicker ? (
+              leadLoading ? <Empty text="Loading leads..." /> : filteredLeads.length === 0 ? <Empty text="No leads found in this section." /> : (
+                filteredLeads.map((lead) => (
+                  <button
+                    key={lead.id}
+                    onClick={() => startConversation(lead)}
+                    disabled={!lead.phone && !lead.normalizedPhone}
+                    className="w-full text-left p-3 rounded-xl border border-transparent hover:bg-background hover:border-border disabled:opacity-50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-semibold">
+                        {lead.name?.[0]?.toUpperCase() || <ContactRound size={18} />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-white truncate">{lead.name}</div>
+                        <div className="text-xs text-slate-400 truncate">{lead.company || lead.phone || 'No company'}</div>
+                        {lead.phone && <div className="text-[11px] text-slate-500 truncate">{lead.phone}</div>}
+                      </div>
+                    </div>
+                  </button>
+                ))
+              )
+            ) : filteredConversations.length === 0 ? <Empty text="No chats found. Start one from a lead." /> : (
+              filteredConversations.map((item) => {
+                const name = item.contactName || item.phone || item.remoteJid.split('@')[0];
+                return (
+                  <button
+                    key={item.remoteJid}
+                    onClick={() => open(item)}
+                    className={`w-full text-left p-3 rounded-xl transition ${selected?.remoteJid === item.remoteJid ? 'bg-primary/15' : 'hover:bg-background'}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 shrink-0 rounded-full bg-[#1a3a25] text-emerald-300 flex items-center justify-center font-semibold">
+                        {name?.[0]?.toUpperCase() || <ContactRound size={18} />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-sm text-white truncate">{name}</span>
+                          <span className="text-[10px] text-slate-500 shrink-0">
+                            {item.messageCount && item.lastMessageAt ? new Date(item.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">{item.company || item.phone || item.remoteJid}</div>
+                        <div className="text-xs text-slate-400 truncate mt-1">{item.lastText || 'Start a conversation'}</div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </Panel>
-        <Panel title={selected ? `Chat with ${selected.remoteJid}` : 'Conversation'}>
-          {!selected ? <Empty text="Select a contact from the left to view the live conversation." /> : (
-            <div className="space-y-4 flex flex-col h-[550px]">
+        <Panel title={selected ? (selected.contactName || selected.phone || selected.remoteJid.split('@')[0]) : 'WhatsApp'}>
+          {!selected ? <Empty text="Select a chat or choose New chat to start from a lead." /> : (
+            <div className="space-y-4 flex flex-col h-[600px]">
+              <div className="flex items-center gap-3 pb-3 border-b border-border">
+                <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-semibold">
+                  {selected.contactName?.[0]?.toUpperCase() || <ContactRound size={18} />}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-white">{selected.contactName || selected.phone || selected.remoteJid.split('@')[0]}</div>
+                  <div className="text-xs text-slate-400">{[selected.company, selected.phone || selected.remoteJid].filter(Boolean).join(' · ')}</div>
+                </div>
+              </div>
               <div className="flex-1 overflow-y-auto bg-background border border-border rounded-xl p-4 space-y-3 custom-scrollbar">
-                {messages.map((message) => {
+                {messages.length === 0 ? <Empty text="No messages yet. Send the first message to this lead." /> : messages.map((message) => {
                   const isOut = message.sender && !message.sender.includes('@s.whatsapp.net');
                   return (
                     <div key={message.id} className={`flex ${isOut ? 'justify-end' : 'justify-start'}`}>
@@ -407,11 +555,12 @@ export const ConversationsPage = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_auto_auto] gap-2 items-center shrink-0">
                 <Select value={reply.sessionId} onChange={(e) => setReply({ ...reply, sessionId: e.target.value })}>
-                  <option value="">Record only</option>
+                  {auth.user?.role !== 'SALES' && <option value="">Record only</option>}
+                  {auth.user?.role === 'SALES' && sessions.length === 0 && <option value="">No WhatsApp sessions assigned</option>}
                   {sessions.map((session) => <option key={session.id} value={session.sessionId}>{session.name} ({session.status})</option>)}
                 </Select>
                 <Input
-                  placeholder="Type a WhatsApp reply..."
+                  placeholder="Type a WhatsApp message..."
                   value={reply.text}
                   onChange={(e) => setReply({ ...reply, text: e.target.value })}
                   onKeyDown={(e) => e.key === 'Enter' && sendReply()}
@@ -419,7 +568,8 @@ export const ConversationsPage = () => {
                 {!isRecording ? (
                   <button
                     onClick={startVoiceRecording}
-                    className="p-2.5 bg-surface border border-border hover:border-primary text-slate-300 hover:text-white rounded-lg transition"
+                    disabled={!reply.sessionId}
+                    className="p-2.5 bg-surface border border-border hover:border-primary text-slate-300 hover:text-white rounded-lg transition disabled:opacity-50"
                     title="Record Voice Note"
                   >
                     <Mic size={16} />
@@ -433,7 +583,7 @@ export const ConversationsPage = () => {
                     <Square size={16} />
                   </button>
                 )}
-                <Button onClick={sendReply}><Send size={16} /> Send</Button>
+                <Button onClick={sendReply} disabled={!reply.text.trim() || (auth.user?.role === 'SALES' && !reply.sessionId)}><Send size={16} /> Send</Button>
               </div>
             </div>
           )}
@@ -445,13 +595,23 @@ export const ConversationsPage = () => {
 
 export const MessagesPage = () => {
   const { data: messages, load, setData } = useResource('/modules/messages');
+  const auth = useAuth();
   const sessions = useSessions();
   const [form, setForm] = useState({ sessionId: '', to: '', type: 'text', text: '', payload: '{}' });
   const [schedule, setSchedule] = useState({ delayMs: '', scheduledTime: '' });
   const [autoReplyRules, setAutoReplyRules] = useState('[]');
   const [utility, setUtility] = useState({ action: 'search', value: '', result: '' });
+  const utilityActions = auth.user?.role === 'SALES'
+    ? ['jid', 'typing', 'vcard', 'status', 'group', 'privacy']
+    : ['search', 'deleted', 'jid', 'typing', 'vcard', 'status', 'group', 'privacy'];
 
   useEffect(() => {
+    if (auth.user?.role === 'SALES') {
+      setUtility((current) => ({ ...current, action: 'jid' }));
+      const interval = setInterval(load, 5000);
+      return () => clearInterval(interval);
+    }
+
     api.get('/modules/auto-replies')
       .then((res) => setAutoReplyRules(JSON.stringify(res.data, null, 2)))
       .catch(() => setAutoReplyRules('[]'));
@@ -468,7 +628,7 @@ export const MessagesPage = () => {
       socket.off('message:new');
       socket.disconnect();
     };
-  }, [setData]);
+  }, [auth.user?.role, load, setData]);
 
   const parsePayload = () => {
     try {
@@ -523,11 +683,11 @@ export const MessagesPage = () => {
   };
 
   return (
-    <Page title="Messages" description="Send all supported Baileys message types and manage messaging automation." icon={MessagesSquare}>
+    <Page title="Messages" description={auth.user?.role === 'SALES' ? 'Send and review messages for your assigned WhatsApp sessions.' : 'Send all supported Baileys message types and manage messaging automation.'} icon={MessagesSquare}>
       <Panel title="Send Message" className="mb-5">
         <div className="grid grid-cols-1 md:grid-cols-[220px_1fr_180px_2fr_auto] gap-3">
           <Select value={form.sessionId} onChange={(e) => setForm({ ...form, sessionId: e.target.value })}>
-            <option value="">Record only</option>
+            {auth.user?.role !== 'SALES' && <option value="">Record only</option>}
             {sessions.map((session) => <option key={session.id} value={session.sessionId}>{session.name}</option>)}
           </Select>
           <Input placeholder="Recipient JID" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} />
@@ -535,7 +695,7 @@ export const MessagesPage = () => {
             {['text', 'template', 'markdown', 'code', 'image', 'video', 'gif', 'audio', 'document', 'sticker', 'location', 'contact', 'contacts', 'poll', 'buttons', 'urlButtons', 'copyButton', 'combinedButtons', 'list', 'nativeFlow', 'richMessage', 'product', 'shop', 'collection', 'payment', 'raw'].map((type) => <option key={type} value={type}>{type}</option>)}
           </Select>
           <Input placeholder="Message text" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
-          <Button onClick={send} disabled={!form.to || (!form.text && form.payload === '{}')}><Send size={16} /> Send</Button>
+          <Button onClick={send} disabled={!form.to || (!form.text && form.payload === '{}') || (auth.user?.role === 'SALES' && !form.sessionId)}><Send size={16} /> Send</Button>
         </div>
         <Textarea className="mt-3 font-mono text-xs" rows={5} value={form.payload} onChange={(e) => setForm({ ...form, payload: e.target.value })} placeholder='Extra JSON, for example {"url":"https://...","caption":"Hello"}' />
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 mt-3">
@@ -544,15 +704,15 @@ export const MessagesPage = () => {
           <Button variant="secondary" onClick={scheduleMessage} disabled={!form.sessionId || !form.to}><Play size={16} /> Schedule</Button>
         </div>
       </Panel>
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-5">
-        <Panel title="Auto Reply Rules">
+      <div className={`grid grid-cols-1 ${auth.user?.role === 'SALES' ? '' : 'xl:grid-cols-2'} gap-5 mb-5`}>
+        {auth.user?.role !== 'SALES' && <Panel title="Auto Reply Rules">
           <Textarea rows={8} className="font-mono text-xs" value={autoReplyRules} onChange={(e) => setAutoReplyRules(e.target.value)} placeholder='[{"keywords":["hi"],"response":{"type":"text","text":"Hello!"},"cooldown":3000,"active":true}]' />
           <Button className="mt-3" onClick={saveAutoReplies}><Save size={16} /> Save Rules</Button>
-        </Panel>
+        </Panel>}
         <Panel title="Utilities">
           <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_auto] gap-3">
             <Select value={utility.action} onChange={(e) => setUtility({ ...utility, action: e.target.value })}>
-              {['search', 'deleted', 'jid', 'typing', 'vcard', 'status', 'group', 'privacy'].map((item) => <option key={item} value={item}>{item}</option>)}
+              {utilityActions.map((item) => <option key={item} value={item}>{item}</option>)}
             </Select>
             <Input placeholder="Query, JID, group JID, or status text" value={utility.value} onChange={(e) => setUtility({ ...utility, value: e.target.value })} />
             <Button variant="secondary" onClick={runUtility}><RefreshCw size={16} /> Run</Button>
@@ -592,6 +752,7 @@ const MSG_TYPES = [
 
 export const BroadcastPage = () => {
   const { data: broadcasts, load } = useResource('/modules/broadcasts');
+  const auth = useAuth();
   const sessions = useSessions();
   const BLANK = {
     name: '', sessionId: '', recipients: '', text: '', delayMs: '2000',
@@ -656,6 +817,7 @@ export const BroadcastPage = () => {
 
   const createOrUpdate = async () => {
     if (!form.name.trim()) { setError('Campaign name is required'); return; }
+    if (auth.user?.role === 'SALES' && !form.sessionId) { setError('Select a WhatsApp session assigned to your section'); return; }
     if (!parsedRecipients.length) { setError('Add at least one recipient'); return; }
     if (!form.text.trim()) { setError('Message text is required'); return; }
 

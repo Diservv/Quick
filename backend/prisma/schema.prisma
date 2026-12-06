@@ -8,14 +8,116 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Session {
-  id        String   @id @default(uuid())
-  sessionId String   @unique
+model Organization {
+  id        String    @id @default(uuid())
   name      String
-  status    String   @default("DISCONNECTED")
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  sections  Section[]
+  users     User[]
+  leads     Lead[]
+}
+
+model Section {
+  id             String        @id @default(uuid())
+  organizationId String
+  name           String
+  createdAt      DateTime      @default(now())
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships    UserSection[]
+  leads          Lead[]
+  sessions       Session[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model User {
+  id             String         @id @default(uuid())
+  organizationId String
+  username       String         @unique
+  email          String?        @unique
+  passwordHash   String
+  role           String         @default("SALES")
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships    UserSection[]
+  ownedLeads     Lead[]         @relation("LeadOwner")
+  createdLeads   Lead[]         @relation("LeadCreator")
+  leadActivities LeadActivity[]
+
+  @@index([organizationId, role])
+}
+
+model UserSection {
+  id        String   @id @default(uuid())
+  userId    String
+  sectionId String
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sectionId])
+  @@index([sectionId])
+}
+
+model Lead {
+  id              String         @id @default(uuid())
+  organizationId  String
+  sectionId       String
+  ownerId         String?
+  createdById     String
+  name            String
+  phone           String?
+  normalizedPhone String?
+  email           String?
+  company         String?
+  source          String?
+  status          String         @default("NEW")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  section         Section        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  owner           User?          @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy       User           @relation("LeadCreator", fields: [createdById], references: [id])
+  activities      LeadActivity[]
+  messages        Message[]
+
+  @@unique([organizationId, normalizedPhone])
+  @@index([organizationId, sectionId, status])
+  @@index([sectionId, ownerId])
+  @@index([organizationId, email])
+}
+
+model LeadActivity {
+  id        String   @id @default(uuid())
+  leadId    String
+  userId    String
+  type      String   @default("NOTE")
+  content   String
+  createdAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([leadId, createdAt])
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  sessionId String    @unique
+  name      String
+  status    String    @default("DISCONNECTED")
+  sectionId String?
+  section   Section?  @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   Flows     Flow[]
+
+  @@index([sectionId, status])
 }
 
 model Flow {
@@ -56,13 +158,21 @@ model Agent {
 }
 
 model Message {
-  id        String   @id @default(uuid())
-  remoteJid String
-  messageId String
-  sender    String?
-  text      String?
-  timestamp Int
-  createdAt DateTime @default(now())
+  id          String   @id @default(uuid())
+  leadId      String?
+  remoteJid   String
+  messageId   String
+  sender      String?
+  sessionId   String?
+  contactName String?
+  text        String?
+  timestamp   Int
+  createdAt   DateTime @default(now())
+  Lead        Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  Session     Session? @relation(fields: [sessionId], references: [sessionId], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@index([sessionId, createdAt])
 }
 
 model Broadcast {

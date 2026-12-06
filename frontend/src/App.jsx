@@ -5,8 +5,11 @@ import Dashboard from './pages/Dashboard';
 import FlowBuilder from './pages/FlowBuilder';
 import Sessions from './pages/Sessions';
 import Login from './pages/Login';
-import { AuthProvider, RequireAuth } from './auth';
+import { AuthProvider, RequireAuth, RequireRole, useAuth } from './auth';
 import { ThemeProvider } from './theme';
+import LeadsPage from './pages/Leads';
+import AdminPage from './pages/Admin';
+import SalesDashboard from './pages/SalesDashboard';
 import {
   AgentsPage,
   ExecutionsPage,
@@ -24,6 +27,15 @@ import {
   LogsPage
 } from './pages/Modules';
 
+const HomeRoute = () => {
+  const auth = useAuth();
+  return auth.user?.role === 'SALES' ? <SalesDashboard /> : <Dashboard />;
+};
+
+const ManagerRoute = ({ children }) => (
+  <RequireRole roles={['ADMIN', 'MANAGER']}>{children}</RequireRole>
+);
+
 function App() {
   return (
     <ThemeProvider>
@@ -35,24 +47,34 @@ function App() {
             <RequireAuth>
               <Layout>
                 <Routes>
-                  <Route path="/" element={<Dashboard />} />
-                  <Route path="/flows" element={<FlowBuilder />} />
-                  <Route path="/sessions" element={<Sessions />} />
-                  <Route path="/agents" element={<AgentsPage />} />
-                  <Route path="/executions" element={<ExecutionsPage />} />
+                  <Route path="/" element={<HomeRoute />} />
+                  <Route path="/leads" element={<LeadsPage />} />
+                  <Route path="/admin" element={
+                    <RequireRole roles={['ADMIN']}>
+                      <AdminPage />
+                    </RequireRole>
+                  } />
+                  <Route path="/flows" element={<ManagerRoute><FlowBuilder /></ManagerRoute>} />
+                  <Route path="/sessions" element={<ManagerRoute><Sessions /></ManagerRoute>} />
+                  <Route path="/agents" element={<ManagerRoute><AgentsPage /></ManagerRoute>} />
+                  <Route path="/executions" element={<ManagerRoute><ExecutionsPage /></ManagerRoute>} />
                   <Route path="/conversations" element={<ConversationsPage />} />
                   <Route path="/messages" element={<MessagesPage />} />
                   <Route path="/broadcast" element={<BroadcastPage />} />
-                  <Route path="/webhooks" element={<WebhooksPage />} />
-                  <Route path="/api" element={<ApiPage />} />
-                  <Route path="/ai-providers" element={<ProvidersPage />} />
-                  <Route path="/plugins" element={<PluginsPage />} />
-                  <Route path="/files" element={<FilesPage />} />
-                  <Route path="/analytics" element={<AnalyticsPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/env" element={<EnvironmentPage />} />
-                  <Route path="/logs" element={<LogsPage />} />
-                  <Route path="*" element={<Dashboard />} />
+                  <Route path="/webhooks" element={<ManagerRoute><WebhooksPage /></ManagerRoute>} />
+                  <Route path="/api" element={<ManagerRoute><ApiPage /></ManagerRoute>} />
+                  <Route path="/ai-providers" element={<ManagerRoute><ProvidersPage /></ManagerRoute>} />
+                  <Route path="/plugins" element={<ManagerRoute><PluginsPage /></ManagerRoute>} />
+                  <Route path="/files" element={<ManagerRoute><FilesPage /></ManagerRoute>} />
+                  <Route path="/analytics" element={<ManagerRoute><AnalyticsPage /></ManagerRoute>} />
+                  <Route path="/settings" element={<ManagerRoute><SettingsPage /></ManagerRoute>} />
+                  <Route path="/env" element={
+                    <RequireRole roles={['ADMIN']}>
+                      <EnvironmentPage />
+                    </RequireRole>
+                  } />
+                  <Route path="/logs" element={<ManagerRoute><LogsPage /></ManagerRoute>} />
+                  <Route path="*" element={<HomeRoute />} />
                 </Routes>
               </Layout>
             </RequireAuth>

@@ -8,6 +8,8 @@ const api = axios.create({ baseURL: API_BASE_URL });
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(authStorageKey);
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  const sectionId = localStorage.getItem('waai.auth.section');
+  if (sectionId) config.headers['X-Section-Id'] = sectionId;
   return config;
 });
 

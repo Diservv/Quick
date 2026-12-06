@@ -10,7 +10,8 @@
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
     "db:push": "prisma db push",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "test": "node --test"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",

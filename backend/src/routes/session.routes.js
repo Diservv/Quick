@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import * as sessionController from '../controllers/session.controller.js';
+import { requireRole } from '../auth.js';
 
 const router = Router();
 
 router.get('/', sessionController.getSessions);
+router.use(requireRole('ADMIN', 'MANAGER'));
 router.get('/:id', sessionController.getSession);
 router.post('/create', sessionController.createSession);
 router.put('/:id', sessionController.updateSession);

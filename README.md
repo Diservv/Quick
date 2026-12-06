@@ -1,6 +1,6 @@
-# quick-chat
+# Quicky Chat
 
-Open-source WhatsApp AI automation platform — visual flow builder, AI agents, multi-session management, broadcasts, webhooks, and real-time analytics.
+Open-source WhatsApp CRM and AI automation platform — lead management, shared team inbox, visual flow builder, multi-session management, broadcasts, webhooks, and real-time analytics.
 
 
 
@@ -35,6 +35,17 @@ Open-source WhatsApp AI automation platform — visual flow builder, AI agents, 
 | Flow Import / Export | ✅ | JSON flow export and 1-click import |
 | Flow Duplicate / Clone | ✅ | 1-click duplicate workflow with draft status |
 | Flow Delete | ✅ | Safe flow deletion with confirmation |
+
+### CRM & Access Management
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Lead records and pipeline | ✅ | Search, section-level visibility, ownership, stages, and activity history |
+| Multiple user accounts | ✅ | Admin-created accounts with hashed passwords and role-based access |
+| Company sections | ✅ | Company admin manages sections and assigns users |
+| Existing automation tools | ✅ | WhatsApp sessions, flows, broadcasts, and system configuration remain admin-managed |
+| WhatsApp lead history | ✅ | Incoming messages and messages sent through the messaging API link to leads by normalized phone number |
+| Section-based WhatsApp | ✅ | Admin assigns connected sessions to sections; members can send from a lead record |
 
 ### WhatsApp Sessions & Connectivity
 
@@ -84,9 +95,9 @@ Open-source WhatsApp AI automation platform — visual flow builder, AI agents, 
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Node.js 22, Express, Prisma, SQLite |
+| Backend | Node.js 22, Express, Prisma, SQLite (local development) |
 | WhatsApp Engine | `@innovatorssoft/baileys` |
-| Frontend | React 18, Vite 8, Tailwind CSS, React Flow (`@xyflow/react`), Recharts |
+| Frontend | React 19, Vite 8, Tailwind CSS, React Flow (`@xyflow/react`), Recharts |
 | Auth | Custom HMAC-SHA256 JWT |
 | Real-time | Socket.IO |
 | Deployment | Docker, PM2, Railway, Render, Replit |
@@ -104,22 +115,26 @@ npm run install:all
 **2. Configure environment**
 
 ```bash
-cp .env.example .env
+Copy backend/.env.example to backend/.env
 ```
 
-Edit `.env`:
+Edit `backend/.env` with a unique initial admin password (at least 12 characters) and a random authentication secret. SQLite is used for local development:
 
 ```env
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=your-strong-password
-AUTH_SECRET=replace-with-a-long-random-string
-DATABASE_URL=file:./data/db.sqlite
+ADMIN_PASSWORD=replace-with-a-unique-password-of-at-least-12-characters
+AUTH_SECRET=replace-with-a-long-random-secret
+DATABASE_URL=file:./dev.db
 ```
 
-**3. Initialize database**
+The first startup creates the default company, a `General` section, and the initial administrator. The administrator can then add other sections and users from **Users & sections**. Choose a section in the header to work with its leads. `ADMIN_PASSWORD` is only used to bootstrap an empty database.
+
+The CRM supports three roles: **Admin** manages users, sections, and environment settings; **Manager** can access the rest of the platform across sections; **Sales** gets a leads dashboard, shared leads within assigned sections, and conversations, messages, and broadcasts for the selected section. The Conversations inbox lists CRM contacts by name, includes leads with no message history, and lets users start a chat from a lead. Legacy `VIEWER` accounts are converted to `SALES` on startup.
+
+**3. Apply database migrations**
 
 ```bash
-cd backend && npx prisma db push && cd ..
+npm run db:push
 ```
 
 **4. Start development servers**
@@ -127,6 +142,8 @@ cd backend && npx prisma db push && cd ..
 ```bash
 npm run dev
 ```
+
+Existing WhatsApp automation and webhook routes remain available to administrators. Assign a connected session to a section from **WhatsApp Sessions**; authorized section members can then view matched WhatsApp history and send messages from a lead record. Regular users access leads only within their assigned sections. Keep a backup before applying schema changes. SQLite is intended for local development; use a durable database service before production deployment.
 
 
 ---

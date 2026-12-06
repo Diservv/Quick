@@ -5,6 +5,7 @@ import { prisma } from '../database/index.js';
 import { logger, logBuffer } from '../app.js';
 import { baileyService } from '../baileys/index.js';
 import { dataPath } from '../paths.js';
+import { salesSectionIds } from '../auth/sections.js';
 
 const uploadDir = dataPath('uploads');
 const envPath = path.join(process.cwd(), '.env');
@@ -19,6 +20,27 @@ const parseJson = (value, fallback) => {
 };
 
 const stringify = (value) => JSON.stringify(value ?? []);
+
+const salesMessageWhere = async (req) => {
+  if (req.user.role !== 'SALES') return undefined;
+  const sectionIds = salesSectionIds(req);
+  const [sessions, leads] = await Promise.all([
+    prisma.session.findMany({
+      where: { sectionId: { in: sectionIds } },
+      select: { sessionId: true }
+    }),
+    prisma.lead.findMany({
+      where: { organizationId: req.user.organizationId, sectionId: { in: sectionIds } },
+      select: { id: true }
+    })
+  ]);
+  return {
+    OR: [
+      { sessionId: { in: sessions.map((session) => session.sessionId) } },
+      { leadId: { in: leads.map((lead) => lead.id) } }
+    ]
+  };
+};
 
 const settingMap = async (prefix = '') => {
   const rows = await prisma.settings.findMany({
@@ -151,11 +173,35 @@ export const getExecutions = async (req, res) => {
 export const getConversations = async (req, res) => {
   try {
     const limit = Math.min(Number(req.query.limit) || 500, 2000);
-    const messages = await prisma.message.findMany({ orderBy: { createdAt: 'desc' }, take: limit });
+    const [messages, leads] = await Promise.all([
+      prisma.message.findMany({
+        where: await salesMessageWhere(req),
+        orderBy: { createdAt: 'desc' },
+        take: limit
+      }),
+      prisma.lead.findMany({
+        where: {
+          organizationId: req.user.organizationId,
+          phone: { not: null },
+          ...(req.user.role === 'SALES'
+            ? { sectionId: { in: salesSectionIds(req) } }
+            : {})
+        },
+        select: { id: true, name: true, company: true, phone: true, normalizedPhone: true, updatedAt: true }
+      })
+    ]);
+    const leadsByPhone = new Map(leads.filter((lead) => lead.normalizedPhone).map((lead) => [lead.normalizedPhone, lead]));
+    const leadsById = new Map(leads.map((lead) => [lead.id, lead]));
     const grouped = new Map();
     for (const message of messages) {
+      const phone = message.remoteJid.split('@')[0].split(':')[0].replace(/\D/g, '');
+      const lead = (message.leadId && leadsById.get(message.leadId)) || leadsByPhone.get(phone);
       const current = grouped.get(message.remoteJid) || {
         remoteJid: message.remoteJid,
+        leadId: lead?.id || null,
+        contactName: lead?.name || message.contactName || null,
+        company: lead?.company || null,
+        phone: lead?.phone || phone,
         sender: message.sender,
         lastText: message.text,
         messageCount: 0,
@@ -169,6 +215,23 @@ export const getConversations = async (req, res) => {
       }
       grouped.set(message.remoteJid, current);
     }
+    for (const lead of leads) {
+      if (!lead.normalizedPhone) continue;
+      const remoteJid = `${lead.normalizedPhone}@s.whatsapp.net`;
+      if (!grouped.has(remoteJid)) {
+        grouped.set(remoteJid, {
+          remoteJid,
+          leadId: lead.id,
+          contactName: lead.name,
+          company: lead.company,
+          phone: lead.phone,
+          sender: null,
+          lastText: '',
+          messageCount: 0,
+          lastMessageAt: lead.updatedAt
+        });
+      }
+    }
     res.json(Array.from(grouped.values()).sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt)));
   } catch (error) {
     logger.error(error);
@@ -180,7 +243,10 @@ export const getMessages = async (req, res) => {
   try {
     const limit = Math.min(Number(req.query.limit) || 200, 1000);
     const cursor = req.query.cursor;
-    const where = req.query.remoteJid ? { remoteJid: req.query.remoteJid } : undefined;
+    const where = {
+      ...(await salesMessageWhere(req)),
+      ...(req.query.remoteJid ? { remoteJid: req.query.remoteJid } : {})
+    };
     const messages = await prisma.message.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -198,16 +264,34 @@ export const createMessage = async (req, res) => {
   try {
     const { sessionId, to, text } = req.body;
     if (!to || (!text && !req.body.type && !req.body.content)) return res.status(400).json({ error: 'to and message content are required' });
+    if (req.user.role === 'SALES' && !sessionId) {
+      return res.status(400).json({ error: 'Select a WhatsApp session to send this message' });
+    }
 
     if (sessionId) {
       await baileyService.sendMessage(sessionId, to, req.body);
     }
 
+    const phone = String(to).split('@')[0].split(':')[0].replace(/\D/g, '');
+    const lead = phone
+      ? await prisma.lead.findFirst({
+        where: {
+          normalizedPhone: phone,
+          ...(req.user.role === 'SALES'
+            ? { sectionId: { in: salesSectionIds(req) } }
+            : {})
+        },
+        select: { id: true, name: true }
+      })
+      : null;
     const message = await prisma.message.create({
       data: {
+        leadId: lead?.id || null,
+        contactName: lead?.name || null,
         remoteJid: to,
         messageId: `manual-${crypto.randomUUID()}`,
         sender: sessionId || 'manual',
+        sessionId: sessionId || null,
         text,
         timestamp: Math.floor(Date.now() / 1000)
       }
@@ -387,7 +471,21 @@ export const privacyAction = async (req, res) => {
 
 export const getBroadcasts = async (req, res) => {
   try {
-    const broadcasts = await prisma.broadcast.findMany({ orderBy: { updatedAt: 'desc' } });
+    const broadcasts = await prisma.broadcast.findMany({
+      ...(req.user.role === 'SALES'
+        ? {
+          where: {
+            sessionId: {
+              in: (await prisma.session.findMany({
+                where: { sectionId: { in: salesSectionIds(req) } },
+                select: { sessionId: true }
+              })).map((session) => session.sessionId)
+            }
+          }
+        }
+        : {}),
+      orderBy: { updatedAt: 'desc' }
+    });
     res.json(broadcasts.map((broadcast) => ({
       ...broadcast,
       recipients: parseJson(broadcast.recipients, []),

@@ -592,11 +592,20 @@ class BaileysService {
     const sender = msg.key.participant || remoteJid;
 
     try {
+      const phone = remoteJid.endsWith('@s.whatsapp.net')
+        ? remoteJid.split('@')[0].split(':')[0].replace(/\D/g, '')
+        : '';
+      const lead = phone
+        ? await prisma.lead.findFirst({ where: { normalizedPhone: phone }, select: { id: true } })
+        : null;
       const savedMessage = await prisma.message.create({
         data: {
+          leadId: lead?.id || null,
           remoteJid,
           messageId: msg.key.id || `msg-${Date.now()}`,
           sender,
+          sessionId,
+          contactName: msg.pushName || null,
           text,
           timestamp: Math.floor(Date.now() / 1000)
         }

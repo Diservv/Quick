@@ -7,8 +7,10 @@ import {
 } from 'lucide-react';
 import { SOCKET_URL } from '../config';
 import api from '../api';
+import { useAuth } from '../auth';
 
 const Sessions = () => {
+  const auth = useAuth();
   const [sessions, setSessions] = useState([]);
   const [newSessionName, setNewSessionName] = useState('');
   const [qrCodes, setQrCodes] = useState({});
@@ -148,6 +150,16 @@ const Sessions = () => {
     }
   };
 
+  const handleSectionChange = async (session, sectionId) => {
+    setError('');
+    try {
+      await api.put(`/session/${session.id}`, { sectionId: sectionId || null });
+      setSessions((current) => current.map((item) => item.id === session.id ? { ...item, sectionId: sectionId || null } : item));
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to assign session to section');
+    }
+  };
+
   const copyCode = (code) => {
     navigator.clipboard?.writeText(code);
     setCopiedCode(code);
@@ -222,6 +234,15 @@ const Sessions = () => {
                     </button>
                   </div>
                   <code className="text-[10px] text-slate-600 font-mono">{session.sessionId}</code>
+                  <select
+                    value={session.sectionId || ''}
+                    onChange={(event) => handleSectionChange(session, event.target.value)}
+                    className="block mt-2 bg-background border border-border rounded-md px-2 py-1 text-[11px] text-slate-300"
+                    aria-label={`Assign ${session.name} to a section`}
+                  >
+                    <option value="">Admin only (unassigned)</option>
+                    {auth.user?.sections?.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+                  </select>
                   <div className={`inline-flex items-center px-2 py-0.5 text-[10px] rounded uppercase font-bold tracking-wider mt-2 ${
                     isConnected ? 'bg-success-bg text-success' :
                     session.status === 'CONNECTING' ? 'bg-warning/20 text-warning' :
